@@ -247,3 +247,122 @@ def dessiner_grille(im, cam, terrain, epais=2):
         trait(np.c_[np.linspace(0, L, 150), np.full(150, Y)], (255, 0, 255), t * 2)
     trait(np.c_[np.full(60, L / 2), np.linspace(0, l, 60)], (0, 0, 255), t * 2)
     return im
+
+
+# ——— Calage « à la main » : la caméra posée sur le plan, puis le quadrillage ajusté avec des poignées ———
+# l'utilisateur place la caméra sur le plan (position + direction + hauteur) : on en tire un quadrillage de départ.
+# Il fait ensuite glisser les croisements de lignes (ou une ligne) sur la vidéo ; à chaque geste, on
+# recale la caméra en partant de la solution courante, avec un rappel doux vers la position posée
+# sur le plan : peu de poignées suffisent et le calcul prend quelques centièmes de seconde.
+OBJECTIF = {"f": 2350.0, "k1": 0.4, "k2": -0.2}          # ultra grand angle des téléphones, vue 4K de large
+
+
+def depart(largeur, hauteur_vue, camera, vise, h):
+    """Paramètres de départ d'après la caméra posée sur le plan."""
+    C, V = np.array(camera, float), np.array(vise, float)
+    d = max(1.0, float(np.linalg.norm(V - C)))
+    cap = float(np.arctan2(V[1] - C[1], V[0] - C[0]))
+    e = largeur / 3840
+    return [float(C[0]), float(C[1]), float(h), cap, float(np.arctan2(h, d)), 0.0,
+            OBJECTIF["f"] * e, hauteur_vue / 2, OBJECTIF["k1"], OBJECTIF["k2"]]
+
+
+def croisements_terrain(terrain):
+    """Les poignées : chaque croisement d'une ligne en travers avec une ligne de touche."""
+    L, l, e = terrain["longueur"], terrain["largeur"], terrain["en_but"]
+    return [{"X": X, "Y": Y} for Y in (l, 0) for X in (0, e, L / 2, L - e, L)]
+
+
+def _lignes_terrain(terrain):
+    L, l, e = terrain["longueur"], terrain["largeur"], terrain["en_but"]
+    out = [{"axe": "X", "val": X} for X in (0, e, L / 2, L - e, L)] + [{"axe": "Y", "val": Y} for Y in (0, l)]
+    return out
+
+
+def _monde(axe, val, terrain, n, marge=0.0):
+    if axe == "X":
+        s = np.linspace(-marge, terrain["largeur"] + marge, n)
+        return np.c_[np.full_like(s, val), s]
+    s = np.linspace(-marge, terrain["longueur"] + marge, n)
+    return np.c_[s, np.full_like(s, val)]
+
+
+def recaler(largeur, hauteur_vue, p, base, ancres, epingles, terrain):
+    """p : paramètres courants ; base : {camera:[x,y], h} posés sur le plan ;
+    ancres : [{X,Y,u,v}] croisements placés ; epingles : [{axe,val,u,v}] points posés sur une ligne."""
+    u0, e = largeur / 2, largeur / 3840
+    W = np.array([[a["X"], a["Y"]] for a in ancres], float).reshape(-1, 2)
+    UV = np.array([[a["u"], a["v"]] for a in ancres], float).reshape(-1, 2)
+    EP = [(_monde(q["axe"], q["val"], terrain, 400, 2), np.array([q["u"], q["v"]], float)) for q in epingles]
+    Cb, hb = np.array(base["camera"], float), float(base["h"])
+    n = len(ancres) + len(epingles)
+    # moins il y a de poignées, plus on fait confiance à ce qui a été posé sur le plan
+    k_pos = {0: 6.0, 1: 3.0, 2: 1.0, 3: 0.3}.get(n, 0.08)
+    k_obj = 1.0 if n < 4 else 0.3
+
+    def res(x):
+        cam = Camera(x, u0)
+        r = []
+        if len(W):
+            pr = cam.sol_vers_pixel(W)
+            bad = ~np.all(np.isfinite(pr), 1)
+            pr[bad] = UV[bad] + 800 * e
+            r += list(((pr - UV) / e).ravel())
+        for wl, q in EP:
+            uv = cam.sol_vers_pixel(wl)
+            ok = np.all(np.isfinite(uv), 1)
+            r.append(float(np.min(np.hypot(*(uv[ok] - q).T)) / e) if ok.sum() > 2 else 500.0)
+        r += list((x[:2] - Cb) * 20 * k_pos)                  # 1 m d'écart ≈ 20 px (×k)
+        r.append((x[2] - hb) * 40 * k_pos)
+        r.append(x[5] * 300)                                  # caméra à peu près droite
+        r += [(x[6] / e - OBJECTIF["f"]) / 40 * k_obj, (x[8] - OBJECTIF["k1"]) * 100 * k_obj,
+              (x[9] - OBJECTIF["k2"]) * 100 * k_obj]
+        return np.array(r)
+
+    lo = [-80, -80, 0.3, -1e3, -0.5, -0.3, 400 * e, -1.5 * hauteur_vue, -0.6, -0.6]
+    hi = [120, 100, 15, 1e3, 1.4, 0.3, 5000 * e, 2.5 * hauteur_vue, 1.2, 0.8]
+    x0 = np.clip(np.array(p, float), np.array(lo) + 1e-6, np.array(hi) - 1e-6)
+    r = least_squares(res, x0, loss="soft_l1", f_scale=10, bounds=(lo, hi), max_nfev=300)
+    x = list(map(float, r.x))
+    cam = Camera(x, u0)
+    ec = np.linalg.norm(cam.sol_vers_pixel(W) - UV, axis=1) / e if len(W) else np.zeros(0)
+    return x, [round(float(v), 1) for v in ec]
+
+
+def dessin(largeur, hauteur_vue, p, terrain):
+    """Ce que la page dessine par-dessus la vidéo : quadrillage, lignes du terrain, poignées (pixels de la vue)."""
+    cam = Camera(p, largeur / 2)
+    lim = 3 * max(largeur, hauteur_vue)
+
+    def poly(w):
+        uv = cam.sol_vers_pixel(w)
+        out, cur = [], []
+        for a in uv:
+            if np.all(np.isfinite(a)) and np.abs(a).max() < lim:
+                cur.append([round(float(a[0]), 1), round(float(a[1]), 1)])
+            elif cur:
+                out.append(cur)
+                cur = []
+        if cur:
+            out.append(cur)
+        return [c for c in out if len(c) > 1]
+    L, l = terrain["longueur"], terrain["largeur"]
+    grille = []
+    for X in np.arange(0, L + 0.01, 2):
+        grille += poly(_monde("X", X, terrain, 60))
+    for Y in np.arange(0, l + 0.01, 2):
+        grille += poly(_monde("Y", Y, terrain, 160))
+    lignes = [{**q, "traits": poly(_monde(q["axe"], q["val"], terrain, 200 if q["axe"] == "Y" else 80))}
+              for q in _lignes_terrain(terrain)]
+    pts = croisements_terrain(terrain)
+    uv = cam.sol_vers_pixel(np.array([[q["X"], q["Y"]] for q in pts], float))
+    poignees = [{**q, "u": round(float(a[0]), 1), "v": round(float(a[1]), 1)}
+                for q, a in zip(pts, uv) if np.all(np.isfinite(a)) and np.abs(a).max() < lim]
+    return {"grille": grille, "lignes": lignes, "poignees": poignees,
+            "camera": {"x": round(p[0], 1), "y": round(p[1], 1), "hauteur": round(p[2], 2)}}
+
+
+def sol_de_pixel(largeur, p, u, v):
+    """Le point du terrain (mètres) sous un pixel : sert à savoir quelle ligne on a attrapée."""
+    g = Camera(p, largeur / 2).pixel_vers_sol([[u, v]])[0]
+    return [float(g[0]), float(g[1])]

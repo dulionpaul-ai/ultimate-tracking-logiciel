@@ -1,4 +1,5 @@
 Nouveautés (la plus récente en haut ; une ligne « version : ce qui change »)
+0.6.0 : nouveau calage : tu poses la caméra sur le plan, le quadrillage s'affiche sur la vidéo, et tu fais glisser les croisements (ou les lignes) sur les vrais ; il se recale à chaque geste
 0.5.1 : calage : un seul coin suffit, puis l'aperçu du quadrillage arrive tout seul (« Ajouter un coin » en option) ; plus aucun défilement : Vidéo en deux colonnes, Qui est qui compact, aide derrière le bouton « ? Aide »
 0.5.0 : mise à jour en un clic depuis l'accueil du logiciel (plus besoin de télécharger ni d'installer)
 0.4.3 : Qui est qui : le recalcul automatique du suivi s'affiche en grand (jaune pendant, vert quand c'est fini)

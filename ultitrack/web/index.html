@@ -73,6 +73,9 @@ label{display:inline-flex;gap:6px;align-items:center}
 #maj b{font-size:16px}#maj ul{margin:4px 0 0 18px;padding:0;font-size:14px}#maj button{font-size:16px;padding:8px 16px}
 .duo{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
 .reglages{display:flex;flex-direction:column;gap:8px}.reglages label{display:flex;flex-direction:column;gap:2px}.reglages .row label{flex-direction:row;align-items:center;gap:4px}
+.duo2{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:18px;align-items:start}
+.plan2{width:100%;max-height:calc(100vh - 360px);display:block;cursor:crosshair;border-radius:8px}
+.cal2 svg{display:block;margin:0 auto;touch-action:none;user-select:none;border-radius:8px}
 </style>
 </head>
 <body>
@@ -117,14 +120,14 @@ const accueil=async()=>{S=null;CL=null;clearInterval(suivi);$('titre').textConte
 
 // ——— Une séance : les étapes ———
 const ETAPES=[['video','Vidéo','la vidéo et les réglages'],['coupure','Coupure','la ligne entre les deux vues'],['calage','Calage','les lignes du terrain'],['detection','Détection','repérer les personnes'],['points','Points','début et fin de chaque point'],['suivi','Qui est qui','nommer et corriger'],['exports','Exports','vidéos du plan, données']];
-const ouvrir=async(id,et)=>{S=await api('seance/'+encodeURIComponent(id));$('titre').textContent='› '+S.nom;CL=null;calK={cam1:null,cam2:null};
+const ouvrir=async(id,et)=>{S=await api('seance/'+encodeURIComponent(id));$('titre').textContent='› '+S.nom;CL=null;calK={cam1:null,cam2:null};calMode='main';for(const c in CM)delete CM[c];
  if(et)etape=et;else{const e=S.etapes;etape=ETAPES.map(x=>x[0]).find(k=>!e[k])||'suivi'}
  dessiner()};
 const recharger=async()=>{S=await api('seance/'+encodeURIComponent(S.id));dessiner()};
 const dessiner=()=>{const m=$('main');m.className='';clearInterval(suivi);document.onkeydown=null;
  m.innerHTML=`<nav>${ETAPES.map(([k,t,d])=>`<button data-e="${k}" class="${etape===k?'on':''}"><span class="ok ${S.etapes[k]?'fait':''}">${S.etapes[k]?'✓':''}</span><span>${t}<small>${d}</small></span></button>`).join('')}</nav><section id="sec"></section>`;
  m.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{etape=b.dataset.e;dessiner()});
- ({video:vVideo,coupure:vCoupure,calage:vCalage,detection:vDetection,points:vPoints,suivi:vSuivi,exports:vExports})[etape]()};
+ ({video:vVideo,coupure:vCoupure,calage:()=>calMode==='lignes'?vCalage():vCalageMain(),detection:vDetection,points:vPoints,suivi:vSuivi,exports:vExports})[etape]()};
 const sid=()=>encodeURIComponent(S.id);
 const aller=e=>{etape=e;recharger()};
 // temps lisible ↔ secondes (« 1:02.5 » ou « 62.5 »)
@@ -248,7 +251,8 @@ const vCalage=async()=>{
  <details class="muted"><summary>Réglages</summary><div class="row">
   <button id="c1">Caméra 1</button><button id="c2">Caméra 2</button>
   <span>Image à</span><button id="tm" title="5 s plus tôt">◀</button><b>${hms(calT)} s</b><button id="tp" title="5 s plus tard">▶</button><span>(si un joueur cache une ligne)</span>
-  <label>Hauteur des caméras (environ) <input id="hc" type="number" step="0.1" value="${C.hauteur_cam}" style="width:80px"> m</label></div></details>
+  <label>Hauteur des caméras (environ) <input id="hc" type="number" step="0.1" value="${C.hauteur_cam}" style="width:80px"> m</label>
+  <button id="nouv">Nouvelle méthode (poignées)</button></div></details>
  <div class="loupe" id="lp"></div>`;
  const im=$('im'),st=$('st'),lp=$('lp'),sv=$('sv'),ep=i.largeur/400;
  const poly=(tr,c,w)=>tr.length>1?`<polyline points="${tr.map(q=>q.join(',')).join(' ')}" fill="none" stroke="#000" stroke-width="${w*2.2}" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><polyline points="${tr.map(q=>q.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`:`<circle cx="${tr[0][0]}" cy="${tr[0][1]}" r="${w*1.6}" fill="${c}" stroke="#000" stroke-width="${w/2}"/>`;
@@ -265,6 +269,7 @@ const vCalage=async()=>{
  on('re',()=>{et.l.traits=[];et.l.clic=null;K.modifie=true;vCalage()});
  on('an',()=>{const f=annul.pop();if(f){f();K.modifie=true;vCalage()}});
  on('rev',()=>{calK[calCam]=0;vCalage()});
+ on('nouv',()=>{calMode='main';vCalageMain()});
  on('plus',()=>{calPlus[calCam]=true;nbP0[calCam]=nbP();calK[calCam]=nL;vCalage()});
  on('bon',()=>{if(calCam==='cam1'){calCam='cam2';vCalage()}else aller('detection')});
  on('c1',()=>{calCam='cam1';vCalage()});on('c2',()=>{calCam='cam2';vCalage()});
@@ -298,6 +303,130 @@ const vCalage=async()=>{
   if(!K.modifie&&res){calK[calCam]='fin';vCalage();return}
   try{await api(`seance/${sid()}/calage/${calCam}`,{points:K.points,lignes,hauteur_cam:+($('hc')?$('hc').value:C.hauteur_cam)});veille('calage_'+calCam,'c',fin)}
   catch(e){$('cmsg').textContent=e.message;$('cmsg').className='erreur';$('sec').querySelector('.row').innerHTML='<button id="ret2">Revoir les lignes</button>';$('ret2').onclick=()=>{calK[calCam]=0;vCalage()}}}
+};
+
+// ——— 3 bis. Calage à la main : poser la caméra sur le plan, puis ajuster le quadrillage avec des poignées ———
+let calMode='main';const CM={};
+const vCalageMain=async()=>{
+ if(!S.etapes.coupure){$('sec').innerHTML='<p>Il faut d\'abord la vidéo et la ligne de coupure.</p>';return}
+ const C=await api(`seance/${sid()}/calage`),i=S.infos,T=S.terrain,cam=calCam,res=C[cam];
+ if(calT==null)calT=Math.round(i.duree/2);
+ if(!CM[cam]){const m=res&&res.main;
+  if(m)CM[cam]={etape:'grille',base:m.base,ancres:m.ancres,epingles:m.epingles,p:res.p,hist:[]};
+  else if(res){const p=res.p;CM[cam]={etape:'grille',base:{camera:[p[0],p[1]],vise:[p[0]+15*Math.cos(p[3]),p[1]+15*Math.sin(p[3])],h:p[2]},ancres:[],epingles:[],p,hist:[]}}
+  else CM[cam]={etape:'plan',base:{camera:null,vise:null,h:C.hauteur_cam||2},ancres:[],epingles:[],p:null,hist:[]}}
+ const M=CM[cam],nomCam=cam==='cam1'?'caméra 1 (vue du haut)':'caméra 2 (vue du bas)';
+ const urlVue=l=>`/api/seance/${sid()}/vue?cam=${cam}&t=${calT}&l=${l}`;
+ const reglages=`<details class="muted"><summary>Réglages</summary><div class="row">
+  <button id="c1">Caméra 1</button><button id="c2">Caméra 2</button>
+  <span>Image à</span><button id="tm" title="5 s plus tôt">◀</button><b>${hms(calT)} s</b><button id="tp" title="5 s plus tard">▶</button><span>(si un joueur cache une ligne)</span>
+  <button id="anc">Ancienne méthode (tracer les lignes)</button></div></details>`;
+ const communs=()=>{const on=(id,f)=>{if($(id))$(id).onclick=f};
+  on('c1',()=>{calCam='cam1';vCalageMain()});on('c2',()=>{calCam='cam2';vCalageMain()});
+  on('tm',()=>{calT=Math.max(0,calT-5);vCalageMain()});on('tp',()=>{calT=Math.min(Math.floor(i.duree),calT+5);vCalageMain()});
+  on('anc',()=>{calMode='lignes';vCalage()})};
+ const L=T.longueur,l=T.largeur,eb=T.en_but;
+ // ——— écran 1 : le plan ———
+ if(M.etape==='plan'){
+  const B=M.base,mg=15,vb=`${-mg} ${-mg} ${L+2*mg} ${l+2*mg}`,sy=Y=>l-Y;     // côté caméras (Y=0) en bas
+  const etapePlan=!B.camera?0:!B.vise?1:2;
+  const consigne=[`<small>${nomCam} · 1/2</small>Clique sur le plan l'endroit où est posée la ${cam==='cam1'?'caméra 1':'caméra 2'}<em>Le terrain est au milieu ; le trépied est en général en dehors, sur le côté. Aide-toi de l'image à droite.</em>`,
+   `<small>${nomCam} · 1/2</small>Clique maintenant le point du terrain qui est au centre de l'image de la caméra<em>La flèche montre où elle regarde. Tu pourras recliquer pour corriger.</em>`,
+   `<small>${nomCam} · 1/2</small>C'est bien placé ?<em>Clique ailleurs sur le plan pour déplacer la caméra (près d'elle) ou son regard. Indique la hauteur du trépied, puis « Voir le quadrillage ».</em>`][etapePlan];
+  $('sec').innerHTML=`<h2>Calage — ${nomCam}</h2><div class="consigne grande">${consigne}</div>
+  <div class="duo2"><svg id="plan" viewBox="${vb}" class="plan2">
+   <rect x="${-mg}" y="${-mg}" width="${L+2*mg}" height="${l+2*mg}" fill="#cfd8d2"/>
+   <rect x="0" y="0" width="${L}" height="${l}" fill="#2f8f4e" stroke="#fff" stroke-width=".25"/>
+   ${[eb,L-eb].map(x=>`<line x1="${x}" y1="0" x2="${x}" y2="${l}" stroke="#fff" stroke-width=".2"/>`).join('')}
+   <line x1="${L/2}" y1="0" x2="${L/2}" y2="${l}" stroke="#fff" stroke-width=".1" stroke-dasharray=".6 .6"/>
+   <text x="${L/2}" y="${l+2.2}" text-anchor="middle" font-size="1.6" fill="#333">côté caméras (touche Y = 0)</text>
+   <text x="${L/2}" y="-1" text-anchor="middle" font-size="1.6" fill="#333">touche opposée</text>
+   <text x="${eb/2}" y="${l/2}" text-anchor="middle" font-size="1.4" fill="#fff">zone gauche</text><text x="${L-eb/2}" y="${l/2}" text-anchor="middle" font-size="1.4" fill="#fff">zone droite</text>
+   ${B.camera&&B.vise?`<line x1="${B.camera[0]}" y1="${sy(B.camera[1])}" x2="${B.vise[0]}" y2="${sy(B.vise[1])}" stroke="#ffd400" stroke-width=".35" marker-end="url(#fl)"/>`:''}
+   <defs><marker id="fl" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#ffd400"/></marker></defs>
+   ${B.camera?`<circle cx="${B.camera[0]}" cy="${sy(B.camera[1])}" r=".9" fill="#ffd400" stroke="#000" stroke-width=".25"/><text x="${B.camera[0]}" y="${sy(B.camera[1])+0.5}" text-anchor="middle" font-size="1.2" font-weight="700">${cam==='cam1'?1:2}</text>`:''}
+  </svg>
+  <div><img src="${urlVue(900)}" alt="Ce que voit la caméra" style="width:100%;border-radius:8px;display:block">
+   <p class="muted">Ce que voit la ${cam==='cam1'?'caméra 1':'caméra 2'}.</p>
+   <label>Hauteur du trépied (environ) <input id="hc" type="number" step="0.1" min="0.5" max="15" value="${B.h}" style="width:80px"> m</label></div></div>
+  <div class="row">${etapePlan===2?'<button class="primary" id="voir">Voir le quadrillage</button>':''}<button id="raz">Recommencer</button>${M.p?'<button id="retg">Revenir au quadrillage</button>':''}<span id="cmsg" class="muted"></span></div>${reglages}`;
+  communs();
+  $('hc').onchange=()=>{B.h=+$('hc').value||B.h};
+  const sv=$('plan');
+  sv.onclick=e=>{const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(sv.getScreenCTM().inverse());const P=[+pt.x.toFixed(1),+(l-pt.y).toFixed(1)];
+   if(!B.camera)B.camera=P;else if(!B.vise)B.vise=P;
+   else if(Math.hypot(P[0]-B.camera[0],P[1]-B.camera[1])<4)B.camera=P;else B.vise=P;
+   vCalageMain()};
+  if($('raz'))$('raz').onclick=()=>{B.camera=null;B.vise=null;vCalageMain()};
+  if($('retg'))$('retg').onclick=()=>{M.etape='grille';vCalageMain()};
+  if($('voir'))$('voir').onclick=async()=>{B.h=+$('hc').value||B.h;$('voir').disabled=true;
+   try{const r=await api(`seance/${sid()}/calage/${cam}/main`,{op:'depart',base:B});M.p=r.p;M.ancres=[];M.epingles=[];M.hist=[];M.d=r;M.etape='grille';vCalageMain()}
+   catch(err){$('cmsg').textContent=err.message;$('voir').disabled=false}};
+  return}
+ // ——— écran 2 : le quadrillage par-dessus la vidéo ———
+ const Wv=i.largeur,hv=cam==='cam1'?Math.round(S.coupure*i.hauteur):i.hauteur-Math.round(S.coupure*i.hauteur);
+ const mx=Wv*.06,my=hv*.22,ep=Wv/450;
+ const n=()=>M.ancres.length+M.epingles.length;
+ $('sec').innerHTML=`<h2>Calage — ${nomCam}</h2>
+ <div class="consigne grande" id="cons"></div>
+ <div class="cal2"><svg id="sv" viewBox="${-mx} ${-my} ${Wv+2*mx} ${hv+2*my}" style="width:min(100%,calc((100vh - 330px)*${((Wv+2*mx)/(hv+2*my)).toFixed(3)}))">
+  <rect x="${-mx}" y="${-my}" width="${Wv+2*mx}" height="${hv+2*my}" fill="#9aa59f"/>
+  <image id="im" href="${urlVue(1600)}" x="0" y="0" width="${Wv}" height="${hv}" preserveAspectRatio="none"/>
+  <g id="gr"></g></svg></div>
+ <div class="row"><button class="primary" id="bon">${cam==='cam1'?'C\'est bon, caméra 2':'C\'est bon, suivant'}</button><button id="an">Annuler le dernier geste</button><button id="replan">Replacer la caméra sur le plan</button><span id="cmsg" class="muted"></span></div>
+ ${reglages}<div class="loupe" id="lp"></div>`;
+ communs();
+ const sv=$('sv'),gr=$('gr'),lp=$('lp');
+ const cons=()=>{const k=n();$('cons').innerHTML=k===0?`<small>${nomCam} · 2/2</small>Fais glisser les ronds blancs sur les vrais croisements de lignes<em>Le quadrillage suit à chaque geste. Les ronds dans la marge grise sont hors de l'image : laisse-les.</em>`
+  :k<3?`<small>${nomCam} · 2/2 · ${k} repère${k>1?'s':''} posé${k>1?'s':''}</small>Continue : pose au moins 3 repères, bien répartis<em>Un croisement à placer ? Fais glisser son rond. Une ligne qui ne colle pas ? Attrape-la et pose-la sur la vraie. Double-clic sur un repère pour l'enlever.</em>`
+  :`<small>${nomCam} · 2/2 · ${k} repères posés</small>Le quadrillage colle aux lignes du terrain ?<em>Si une ligne s'écarte encore (surtout sur les bords), attrape-la et pose-la sur la vraie. Sinon : « C'est bon ».</em>`};
+ const coul=(a,v)=>a==='X'&&v===L/2?'#ff3030':'#ff40ff';
+ const trace=()=>{const d=M.d;if(!d){gr.innerHTML='';return}let s='';
+  const pl=(pts,c,w,extra='')=>`<polyline points="${pts.map(q=>q.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${extra}/>`;
+  d.grille.forEach(t=>s+=pl(t,'#ffd400',ep*.35,'opacity=".75"'));
+  d.lignes.forEach(q=>q.traits.forEach(t=>{s+=pl(t,coul(q.axe,q.val),ep*.9);s+=pl(t,'transparent',ep*7,`class="prise" data-axe="${q.axe}" data-val="${q.val}" style="cursor:grab"`)}));
+  M.epingles.forEach((q,j)=>s+=`<rect class="epi" data-j="${j}" x="${q.u-ep*1.6}" y="${q.v-ep*1.6}" width="${ep*3.2}" height="${ep*3.2}" fill="#4fc3ff" stroke="#000" stroke-width="${ep*.4}" style="cursor:move"><title>Point posé sur une ligne (double-clic : l'enlever)</title></rect>`);
+  d.poignees.forEach(q=>{const a=M.ancres.find(x=>x.X===q.X&&x.Y===q.Y),u=a?a.u:q.u,v=a?a.v:q.v;
+   s+=`<circle class="poi" data-x="${q.X}" data-y="${q.Y}" cx="${u}" cy="${v}" r="${ep*2.6}" fill="${a?'#ffd400':'rgba(255,255,255,.25)'}" stroke="${a?'#000':'#fff'}" stroke-width="${ep*.7}" style="cursor:move"><title>${a?'Croisement placé (double-clic : l\'enlever)':'Croisement à placer'}</title></circle>`});
+  gr.innerHTML=s;cons()};
+ let ticket=0;
+ const recaler=async()=>{const t=++ticket;$('cmsg').textContent='…';
+  try{const r=await api(`seance/${sid()}/calage/${cam}/main`,{op:'ajuster',base:M.base,p:M.p,ancres:M.ancres,epingles:M.epingles});
+   if(t!==ticket)return;M.p=r.p;M.d=r;trace();$('cmsg').textContent=`Caméra à ${String(r.camera.hauteur).replace('.',',')} m de haut`}
+  catch(err){$('cmsg').textContent=err.message}};
+ const memo=()=>M.hist.push(JSON.stringify({a:M.ancres,e:M.epingles,p:M.p}));
+ if(!M.d){try{M.d=await api(`seance/${sid()}/calage/${cam}/main`,{op:'voir',base:M.base,p:M.p,ancres:[],epingles:[]})}catch(err){$('cmsg').textContent=err.message}}
+ trace();
+ const vers=e=>{const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(sv.getScreenCTM().inverse());return [+q.x.toFixed(1),+q.y.toFixed(1)]};
+ let gros=null;
+ const loupe=e=>{const r=$('im').getBoundingClientRect();if(!gros){gros=urlVue(Math.min(3840,Wv));lp.style.backgroundImage=`url("${gros}")`}
+  const Z=3,x=e.clientX-r.left,y=e.clientY-r.top;let top=e.clientY-214;if(top<8)top=Math.min(innerHeight-198,e.clientY+24);let left=e.clientX+30;if(left+190>innerWidth-8)left=e.clientX-220;
+  lp.style.display='block';lp.style.left=left+'px';lp.style.top=top+'px';lp.style.backgroundColor='#9aa59f';
+  lp.style.backgroundSize=`${r.width*Z}px ${r.height*Z}px`;lp.style.backgroundPosition=`${-(x*Z-95)}px ${-(y*Z-95)}px`};
+ let drag=null;
+ sv.addEventListener('pointerdown',e=>{const c=e.target.closest('.poi,.epi,.prise');if(!c)return;e.preventDefault();sv.setPointerCapture(e.pointerId);
+  if(c.classList.contains('poi'))drag={t:'poi',X:+c.dataset.x,Y:+c.dataset.y,el:c};
+  else if(c.classList.contains('epi'))drag={t:'epi',j:+c.dataset.j,el:c};
+  else{const [u,v]=vers(e);const r=document.createElementNS('http://www.w3.org/2000/svg','rect');r.setAttribute('width',ep*3.2);r.setAttribute('height',ep*3.2);r.setAttribute('fill','#4fc3ff');r.setAttribute('stroke','#000');gr.appendChild(r);
+   drag={t:'ligne',axe:c.dataset.axe,val:+c.dataset.val,el:r};}
+  bouge(e)});
+ const bouge=e=>{if(!drag)return;const [u,v]=vers(e);drag.u=u;drag.v=v;loupe(e);
+  if(drag.t==='poi'){drag.el.setAttribute('cx',u);drag.el.setAttribute('cy',v)}else{drag.el.setAttribute('x',u-ep*1.6);drag.el.setAttribute('y',v-ep*1.6)}};
+ sv.addEventListener('pointermove',bouge);
+ sv.addEventListener('pointerup',()=>{if(!drag)return;const d=drag;drag=null;lp.style.display='none';if(d.u==null)return;memo();
+  if(d.t==='poi'){M.ancres=M.ancres.filter(a=>!(a.X===d.X&&a.Y===d.Y));M.ancres.push({X:d.X,Y:d.Y,u:d.u,v:d.v})}
+  else if(d.t==='epi'){M.epingles[d.j]={...M.epingles[d.j],u:d.u,v:d.v}}
+  else M.epingles.push({axe:d.axe,val:d.val,u:d.u,v:d.v});
+  trace();recaler()});
+ sv.addEventListener('dblclick',e=>{const c=e.target.closest('.poi,.epi');if(!c)return;memo();
+  if(c.classList.contains('poi'))M.ancres=M.ancres.filter(a=>!(a.X===+c.dataset.x&&a.Y===+c.dataset.y));else M.epingles.splice(+c.dataset.j,1);
+  trace();recaler()});
+ $('an').onclick=()=>{const h=M.hist.pop();if(!h)return;const o=JSON.parse(h);M.ancres=o.a;M.epingles=o.e;M.p=o.p;recaler()};
+ $('replan').onclick=()=>{M.etape='plan';vCalageMain()};
+ $('bon').onclick=async()=>{$('bon').disabled=true;
+  try{await api(`seance/${sid()}/calage/${cam}/main`,{op:'valider',base:M.base,p:M.p,ancres:M.ancres,epingles:M.epingles});S=await api('seance/'+sid());
+   if(cam==='cam1'){calCam='cam2';vCalageMain()}else aller('detection')}
+  catch(err){$('cmsg').textContent=err.message;$('bon').disabled=false}};
 };
 
 // ——— 4. Détection ———

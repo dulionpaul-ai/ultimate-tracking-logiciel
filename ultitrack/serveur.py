@@ -6,6 +6,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs, unquote
 import json, os, sys, subprocess
+import numpy as np
 from collections import OrderedDict
 from . import maj, seance, taches, video, detection, calage, sol, points, suivi, qq, export
 
@@ -121,6 +122,36 @@ class Gestion(BaseHTTPRequestHandler):
             return self.envoyer(404, {"erreur": "page introuvable"})
         self.envoyer(200, f.read_bytes(), (mimetypes.guess_type(f.name)[0] or "application/octet-stream"))
 
+    def calage_main(self, sid, s, cam, b):
+        """Calage à la main : départ d'après la caméra posée sur le plan, recalage par poignées, validation."""
+        inf = video.infos(s["video"])
+        cpx = int(round(s["coupure"] * inf["hauteur"]))
+        hv = cpx if cam == "cam1" else inf["hauteur"] - cpx
+        W, T, op = inf["largeur"], s["terrain"], b.get("op")
+        base = b["base"]
+        if op == "depart":
+            seance.modifier(sid, hauteur_cam=float(base["h"]))
+            pr, ec = calage.depart(W, hv, base["camera"], base["vise"], float(base["h"])), []
+        elif op == "sol":
+            return {"sol": calage.sol_de_pixel(W, b["p"], b["u"], b["v"])}
+        else:
+            pr, ec = (b["p"], []) if not (b["ancres"] or b["epingles"]) else \
+                calage.recaler(W, hv, b["p"], base, b["ancres"], b["epingles"], T)
+        if op == "valider":
+            med = float(np.median(ec)) if ec else 0.0
+            n = len(b["ancres"]) + len(b["epingles"])
+            rap = {"ecart_moyen_px4k": round(med, 1), "douteux": [], "douteux_noms": [], "incertitude_m": None,
+                   "hauteur_annoncee": base["h"], "ecart_lignes_px4k": None, "ecart_max_px4k": max(ec) if ec else None,
+                   "camera": {"x": round(pr[0], 1), "y": round(pr[1], 1), "hauteur": round(pr[2], 2)},
+                   "ecarts": ec, "methode": "poignees", "reperes": n}
+            seance.fichier(sid, f"calage_{cam}.json").write_text(json.dumps(
+                {"p": pr, "u0": W / 2, "largeur": W, "hauteur": hv, "rapport": rap, "qualite": "validé à l'œil",
+                 "main": {"base": base, "ancres": b["ancres"], "epingles": b["epingles"]},
+                 "clics": {"points": [], "lignes": []}}), encoding="utf-8")
+            oublier_sol(sid)
+            _cache.clear()
+        return {"p": pr, "ecarts": ec, "largeur": W, "hauteur": hv, **calage.dessin(W, hv, pr, T)}
+
     def api(self, meth, p, q):
         if p == ["seances"]:
             if meth == "POST":
@@ -174,6 +205,8 @@ class Gestion(BaseHTTPRequestHandler):
                     from .modele import Camera
                     g = (Camera(d["p"], d["u0"]), s["terrain"])
                 return image_jpeg(s["video"], float(q.get("t", 0)), int(q.get("l", 1280)), cam, s["coupure"], g), "image/jpeg"
+            if action == "calage" and len(p) > 4 and p[4] == "main" and meth == "POST":
+                return self.calage_main(sid, s, p[3], self.corps())
             if action == "calage":
                 if meth == "POST":
                     cam = p[3]
