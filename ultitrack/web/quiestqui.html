@@ -37,20 +37,23 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .primary{background:var(--grass);color:#fff;border-color:var(--grass)}
 #scrub{flex:1;height:40px;accent-color:var(--grass)}
 #time{font:700 22px "Segoe UI",system-ui,sans-serif;min-width:64px;text-align:right}
-aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
-.box{background:var(--pane);border:1px solid var(--rule);border-radius:8px;padding:10px}
+aside{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto}
+.box{background:var(--pane);border:1px solid var(--rule);border-radius:8px;padding:8px 10px}
+summary{cursor:pointer;font-weight:600}
+#baide{background:#fff;color:var(--grass);border-color:#fff}
+#aide{position:fixed;top:56px;right:16px;z-index:30;width:min(520px,92vw);background:var(--pane);color:var(--ink);border:2px solid var(--grass);border-radius:10px;padding:12px 16px;box-shadow:0 8px 24px #0006;font-size:14px}#aide ul{margin:6px 0 0 18px;padding:0}#aide li{margin:3px 0}
 h2{font:700 18px "Segoe UI",system-ui,sans-serif;margin:0 0 6px}
 .plan{background:#1f6b39;border-radius:6px;padding:4px}
-.plan svg{display:block;width:100%;height:auto}
+.plan svg{display:block;width:auto;max-width:100%;height:auto;max-height:17vh;margin:0 auto}
 .pl{display:grid;gap:4px}
-.pl div{display:grid;grid-template-columns:28px minmax(0,1fr) 92px;gap:6px;align-items:center;border-radius:6px;padding:2px}
+.pl{gap:2px}.pl div{display:grid;grid-template-columns:28px minmax(0,1fr) 84px;gap:6px;align-items:center;border-radius:6px;padding:1px 2px}
 .pl div.on{background:light-dark(#fff6c2,#3a3410)}
-.pl input{min-height:32px;padding:0 8px;font-size:15px;width:100%}
-.pl button{min-height:32px;padding:0 6px;font-size:13px}
-.num{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;border:2px solid #000;cursor:pointer}
+.pl input{min-height:26px;height:26px;padding:0 8px;font-size:15px;width:100%}
+.pl button{min-height:26px;height:26px;padding:0 4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.num{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;border:2px solid #000;cursor:pointer}
 .num.C{background:#fff;color:#000}.num.F{background:var(--F);color:#fff}
 .corr{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:6px}
-.corr button{min-height:42px;padding:0 2px;font-size:16px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.corr button{min-height:36px;padding:0 2px;font-size:16px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .corr small{font-size:11px;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .corr .wide{grid-column:1/-1;font-size:14px}
 .muted{color:var(--mute);font-size:13px;margin:4px 0 0}
@@ -65,7 +68,15 @@ h2{font:700 18px "Segoe UI",system-ui,sans-serif;margin:0 0 6px}
 </head>
 <body>
 <header><h1><a href="/" style="color:#fff;text-decoration:none" title="Retour au logiciel">←</a> Qui est qui – <span id="titre">…</span></h1>
-<span class="help">🔍 en haut à droite de l'image : loupe (molette = zoom). Double-clic sur un cadre : nom (un nom déjà pris = « c'est lui »). Clic sur un cadre puis un numéro : corriger. Double-clic sur un joueur sans cadre : le cadre apparaît, choisis qui c'est.</span>
+<span class="help"></span><button type="button" id="baide" aria-expanded="false" title="Mode d'emploi">? Aide</button>
+<div id="aide" hidden><b>Mode d'emploi</b><ul>
+<li>Clic sur un cadre puis un numéro : corriger. Le suivi se recalcule tout seul.</li>
+<li>Double-clic sur un cadre : taper son nom (un nom déjà pris = « c'est lui »).</li>
+<li>Double-clic sur un joueur sans cadre : le cadre apparaît, choisis qui c'est.</li>
+<li>🔍 en haut à droite de l'image : loupe (touche L, molette = zoom).</li>
+<li>Clic sur la pastille d'un joueur : changer son équipe.</li>
+<li>Clavier : flèches = image par image, espace = lecture, 1 à 9 et 0 (pour 10) = numéro, Échap = désélectionner.</li>
+<li>Une correction vaut pour toute la suite du point : avance dans l'ordre et corrige à la première image fausse.</li></ul></div>
 <span id="prog"></span><button type="button" id="recalc" title="Relance le suivi en tenant compte de tes corrections">Recalculer le suivi</button><span id="rmsg"></span></header>
 <main>
 <section class="left">
@@ -85,27 +96,25 @@ h2{font:700 18px "Segoe UI",system-ui,sans-serif;margin:0 0 6px}
 <div id="warn"></div>
 <div class="plan"><svg id="pl" viewBox="-1.5 -1.5 43 23" aria-label="Plan du terrain"></svg></div>
 <div class="box">
-<h2>Cadre sélectionné</h2>
 <div id="selinfo">Aucun. Cliquez sur un cadre.</div>
 <div class="corr" id="selteam" style="grid-template-columns:1fr 1fr"></div>
-<p class="muted" style="margin-top:8px">C'est en fait :</p>
+<p class="muted" style="margin:4px 0 0">C'est en fait :</p>
 <div class="corr" id="corr"></div>
-<p class="muted">Raccourcis : flèches = image par image, espace = lecture, 1 à 9 et 0 (pour 10) = numéro, Échap = désélectionner. Une correction vaut pour toute la suite du point : avance dans l'ordre et corrige à la première image fausse.</p>
 </div>
 <div class="box">
 <h2 id="hj">Les joueurs</h2>
 <div class="pl" id="players"></div>
-<p class="muted">Cliquez sur la pastille pour changer l'équipe d'un joueur.</p>
 </div>
-<div class="box">
-<h2>Noms des équipes</h2>
-<div class="teams"><input type="text" id="nC" aria-label="Nom de l'équipe en maillots clairs"><input type="text" id="nF" aria-label="Nom de l'équipe en maillots foncés"></div>
-</div>
+<details class="box"><summary>Noms des équipes</summary>
+<div class="teams" style="margin-top:6px"><input type="text" id="nC" aria-label="Nom de l'équipe en maillots clairs"><input type="text" id="nF" aria-label="Nom de l'équipe en maillots foncés"></div>
+</details>
 </aside>
 </main>
 <script>
 {
 const $=id=>document.getElementById(id);
+$('baide').onclick=()=>{const a=$('aide');a.hidden=!a.hidden;$('baide').setAttribute('aria-expanded',String(!a.hidden))};
+document.addEventListener('click',e=>{if(!e.target.closest('#aide,#baide'))$('aide').hidden=true});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const Q=new URLSearchParams(location.search),SID=encodeURIComponent(Q.get('seance')||''),PT=+(Q.get('point')||0);
 let show='all';try{show=localStorage.getItem('qq10show')||'all'}catch(e){}

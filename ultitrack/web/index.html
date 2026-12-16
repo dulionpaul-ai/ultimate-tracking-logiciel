@@ -32,7 +32,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sel);outline-of
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .liste{display:grid;gap:8px;margin-top:12px}
 .liste button{display:flex;justify-content:space-between;text-align:left;min-height:54px}
-.stage{position:relative;width:100%;max-width:1100px;background:#000;border-radius:8px;overflow:hidden;user-select:none}
+.stage{position:relative;width:min(100%,1100px,calc((100vh - var(--hors,300px))*16/9));background:#000;border-radius:8px;overflow:hidden;user-select:none}
 .stage img{display:block;width:100%}
 .ligne{position:absolute;left:0;right:0;height:0;border-top:3px dashed var(--sel);cursor:ns-resize}
 .ligne span{position:absolute;right:8px;top:-30px;background:var(--sel);color:#000;font-weight:700;padding:2px 8px;border-radius:5px;font-size:14px}
@@ -43,7 +43,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sel);outline-of
 .cal{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px;align-items:start}
 .cal .stage{cursor:crosshair;touch-action:none}
 .cal .stage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.cal1 .stage{max-width:none;cursor:crosshair;touch-action:none}
+.cal1 .stage{max-width:none;width:100%;cursor:crosshair;touch-action:none}
 .cal1 .stage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .consigne.grande{font-size:24px;font-weight:700;line-height:1.3}
 .consigne.grande small{display:block;font-size:13px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
@@ -68,8 +68,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sel);outline-of
 .bon{color:var(--grass);font-weight:700}.moyen{color:#d08a00;font-weight:700}.mauvais{color:var(--warn);font-weight:700}
 label{display:inline-flex;gap:6px;align-items:center}
 .vers{margin-left:auto;opacity:.75;font-size:13px}
+#maj[hidden]{display:none}
 #maj{background:#fff4cc;border-bottom:2px solid #f5c542;padding:10px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 #maj b{font-size:16px}#maj ul{margin:4px 0 0 18px;padding:0;font-size:14px}#maj button{font-size:16px;padding:8px 16px}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+.reglages{display:flex;flex-direction:column;gap:8px}.reglages label{display:flex;flex-direction:column;gap:2px}.reglages .row label{flex-direction:row;align-items:center;gap:4px}
 </style>
 </head>
 <body>
@@ -145,16 +148,18 @@ const vVideo=()=>{const i=S.infos,T=S.terrain;
  $('sec').innerHTML=`<h2>La vidéo montée</h2>
  <p>Choisis la vidéo que tu as montée : caméra 1 en haut, caméra 2 en bas, synchronisées.</p>
  <div class="row"><button class="primary" id="choisir">${S.video?'Changer de vidéo':'Choisir la vidéo…'}</button><span class="muted">Une fenêtre « Ouvrir » s'affiche (parfois derrière le navigateur).</span></div>
- ${S.video?`<p><b>${esc(S.video.split(/[\\/]/).pop())}</b><br><span class="muted">${duree(i.duree)} · ${i.largeur}×${i.hauteur} · ${Math.round(i.fps)} images/s</span></p>
- <div class="stage"><img src="/api/seance/${sid()}/image?t=${(i.duree/3).toFixed(1)}&l=1100" alt="Aperçu de la vidéo"></div>`:''}
- <h2 style="margin-top:18px">Réglages de la séance</h2>
- <div class="row"><label>Nom <input id="rnom" value="${esc(S.nom)}" style="width:320px"></label>
- <label>Joueurs par équipe <select id="rn">${[4,5,6,7].map(n=>`<option ${n==S.joueurs_par_equipe?'selected':''}>${n}</option>`).join('')}</select></label></div>
- <div class="row"><span>Terrain :</span><label>longueur <input id="rL" type="number" step="1" value="${T.longueur}" style="width:80px"> m</label>
- <label>largeur <input id="rl" type="number" step="1" value="${T.largeur}" style="width:80px"> m</label>
- <label>en-buts <input id="re" type="number" step="1" value="${T.en_but}" style="width:80px"> m</label></div>
- <p class="muted">Terrain officiel en herbe : 100 × 37 m, en-buts de 18 m. Ton terrain d'entraînement habituel : 40 × 20 m, en-buts de 6 m.</p>
- <div class="row"><button id="rok">Enregistrer les réglages</button><span id="rmsg" class="muted"></span>${S.video?'<button class="primary" id="suite">Suivant : la coupure</button>':''}</div>`;
+ <div class="duo"><div>${S.video?`<p style="margin:0 0 6px"><b>${esc(S.video.split(/[\\/]/).pop())}</b> <span class="muted">${duree(i.duree)} · ${i.largeur}×${i.hauteur} · ${Math.round(i.fps)} images/s</span></p>
+ <div class="stage" style="--hors:290px"><img src="/api/seance/${sid()}/image?t=${(i.duree/3).toFixed(1)}&l=1100" alt="Aperçu de la vidéo"></div>`:''}</div>
+ <div class="reglages"><h2>Réglages de la séance</h2>
+ <label>Nom <input id="rnom" value="${esc(S.nom)}"></label>
+ <label>Joueurs par équipe <select id="rn">${[4,5,6,7].map(n=>`<option ${n==S.joueurs_par_equipe?'selected':''}>${n}</option>`).join('')}</select></label>
+ <span>Terrain (en mètres) :</span>
+ <div class="row" style="margin:0"><label>longueur <input id="rL" type="number" step="1" value="${T.longueur}" style="width:70px"></label>
+ <label>largeur <input id="rl" type="number" step="1" value="${T.largeur}" style="width:70px"></label>
+ <label>en-buts <input id="re" type="number" step="1" value="${T.en_but}" style="width:70px"></label></div>
+ <p class="muted" style="margin:0">Officiel en herbe : 100 × 37, en-buts 18. Ton entraînement : 40 × 20, en-buts 6.</p>
+ <div class="row"><button id="rok">Enregistrer les réglages</button><span id="rmsg" class="muted"></span></div>
+ ${S.video?'<button class="primary" id="suite">Suivant : la coupure</button>':''}</div></div>`;
  $('choisir').onclick=async()=>{$('choisir').disabled=true;$('choisir').textContent='Choix en cours…';try{await api(`seance/${sid()}/choisir-video`,{})}catch(e){alert(e.message)}await recharger()};
  $('rok').onclick=async()=>{try{await api(`seance/${sid()}/reglages`,{nom:$('rnom').value,joueurs_par_equipe:+$('rn').value,terrain:{longueur:+$('rL').value,largeur:+$('rl').value,en_but:+$('re').value}});
   $('titre').textContent='› '+$('rnom').value;$('rmsg').textContent='Enregistré.';S=await api('seance/'+sid())}catch(e){$('rmsg').textContent=e.message}};
@@ -166,7 +171,7 @@ const vCoupure=async()=>{
  const i=S.infos;let c=S.coupure;
  $('sec').innerHTML=`<h2>La ligne entre les deux vues</h2>
  <p>Fais glisser la ligne jaune exactement sur le raccord entre la caméra du haut et celle du bas. Les flèches ↑ ↓ du clavier l'ajustent finement.</p>
- <div class="stage" id="st"><img id="im" src="/api/seance/${sid()}/image?t=${(i.duree/2).toFixed(1)}&l=1100" alt="Image de la vidéo"><div class="ligne" id="li"><span id="lv"></span></div></div>
+ <div class="stage" id="st" style="--hors:250px"><img id="im" src="/api/seance/${sid()}/image?t=${(i.duree/2).toFixed(1)}&l=1100" alt="Image de la vidéo"><div class="ligne" id="li"><span id="lv"></span></div></div>
  <div class="row"><button class="primary" id="ok">Valider la ligne</button><span id="msg" class="muted"></span></div>`;
  const place=()=>{$('li').style.top=(c*100)+'%';$('lv').textContent=`ligne ${Math.round(c*i.hauteur)}`};
  if(c==null){$('msg').textContent='Recherche du raccord…';try{c=(await api(`seance/${sid()}/coupure`)).proposition;$('msg').textContent='Ligne proposée automatiquement : vérifie-la.'}catch(e){c=.5}}
@@ -182,6 +187,7 @@ const vCoupure=async()=>{
 // ——— 3. Calage, pas à pas ———
 // Une consigne à la fois : tracer une ligne (ou « pas visible »), puis 2 coins, puis le calcul et la vérification.
 let CL=null,calCam='cam1',calT=null,calK={cam1:null,cam2:null},calV=0,annul=[];
+const calPlus={},nbP0={};
 const LIGNES_ORDRE=T=>[
  {axe:'Y',val:0,titre:'la ligne de touche côté caméras',aide:'la longue ligne de côté la plus proche des caméras'},
  {axe:'Y',val:T.largeur,titre:'la ligne de touche côté opposé',aide:'la longue ligne de côté, en face, au fond de l\'image'},
@@ -210,12 +216,15 @@ const vCalage=async()=>{
  const nbP=()=>K.points.length,fait=p=>K.points.findIndex(q=>q.X===p.X&&q.Y===p.Y);
  // étape courante
  let et;
+ const voulus=calPlus[calCam]?nbP0[calCam]+1:1;     // un coin suffit ; « ajouter un coin » en demande un de plus
+ if(typeof k==='number'&&k>=nL){while(k-nL<CO.length&&fait(CO[k-nL])>=0)k++;calK[calCam]=k}
  if(k==='fin')et={t:'fin'};
  else if(k<nL)et={t:'l',l:K.lignes[k]};
- else if(k-nL<CO.length&&nbP()<2)et={t:'p',c:CO[k-nL]};
+ else if(k-nL<CO.length&&nbP()<voulus)et={t:'p',c:CO[k-nL]};
  else{calK[calCam]=k='calc';et={t:'calc'}}
  if(k==='calc')et={t:'calc'};
- const total=nL+2,num=et.t==='l'?k+1:et.t==='p'?nL+Math.min(2,nbP()+1):total;
+ if(et.t!=='p')calPlus[calCam]=false;
+ const total=nL+1,num=et.t==='l'?k+1:total;
  const avance=()=>{calK[calCam]=typeof k==='number'?k+1:k;vCalage()};
  const recule=()=>{calK[calCam]=(k==='fin'||k==='calc')?nL-1:Math.max(0,k-1);vCalage()};
  const grille=et.t==='fin'&&res;
@@ -230,7 +239,7 @@ const vCalage=async()=>{
  else{const q=res?res.qualite:'',h=rq&&rq.camera?rq.camera.hauteur:null;
   consigne=`<small>Vérification</small>Le quadrillage jaune tombe-t-il sur les lignes du terrain ?<em>Calage <span class="${q}">${q||'—'}</span>${rq&&rq.incertitude_m!=null?`, précision estimée ± ${Math.max(.1,rq.incertitude_m).toFixed(1).replace('.',',')} m`:''}${h!=null?`, caméra à ${String(h).replace('.',',')} m de haut`:''}.
    ${q==='incertain'||q==='mauvais'?' Il manque sans doute un coin ou une ligne : clique « Revoir les lignes ».':''}</em>`;
-  boutons=`<button class="primary" id="bon">${calCam==='cam1'?'C\'est bon, caméra 2':'C\'est bon, suivant'}</button><button id="rev">Revoir les lignes</button>`}
+  boutons=`<button class="primary" id="bon">${calCam==='cam1'?'C\'est bon, caméra 2':'C\'est bon, suivant'}</button>${CO.some(c=>fait(c)<0)?'<button id="plus">Ajouter un coin (plus précis)</button>':''}<button id="rev">Revoir les lignes</button>`}
  $('sec').innerHTML=`<h2>Calage — ${calCam==='cam1'?'caméra 1 (vue du haut)':'caméra 2 (vue du bas)'}</h2>
  <div class="consigne grande">${consigne}</div>
  <div class="cal1"><div class="stage" id="st"><img id="im" src="${url(1600)}" alt="Vue de la caméra" draggable="false"><svg id="sv" viewBox="0 0 ${i.largeur} ${hv}" preserveAspectRatio="none"></svg></div></div>
@@ -256,6 +265,7 @@ const vCalage=async()=>{
  on('re',()=>{et.l.traits=[];et.l.clic=null;K.modifie=true;vCalage()});
  on('an',()=>{const f=annul.pop();if(f){f();K.modifie=true;vCalage()}});
  on('rev',()=>{calK[calCam]=0;vCalage()});
+ on('plus',()=>{calPlus[calCam]=true;nbP0[calCam]=nbP();calK[calCam]=nL;vCalage()});
  on('bon',()=>{if(calCam==='cam1'){calCam='cam2';vCalage()}else aller('detection')});
  on('c1',()=>{calCam='cam1';vCalage()});on('c2',()=>{calCam='cam2';vCalage()});
  on('tm',()=>{calT=Math.max(0,calT-5);vCalage()});on('tp',()=>{calT=Math.min(Math.floor(i.duree),calT+5);vCalage()});
