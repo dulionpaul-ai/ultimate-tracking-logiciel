@@ -1,0 +1,16 @@
+ULTIMATE TRACKING - INSTALLATION
+================================
+
+1. Clic droit sur le fichier ZIP > « Extraire tout ».
+2. Dans le dossier extrait, double-clic sur « Installer Ultimate tracking ».
+   - Si Windows affiche un avertissement : « Informations complémentaires »
+     puis « Exécuter quand même » (ou « Exécuter »).
+   - La première fois : 10 à 20 minutes (téléchargement des outils de calcul,
+     environ 3 Go). Il faut Internet.
+3. Ensuite : icône « Ultimate tracking » sur le bureau.
+
+Tes séances sont rangées dans Documents\Ultimate tracking.
+Pour une nouvelle version : refaire 1 et 2 avec le nouveau ZIP
+(tes séances ne sont pas touchées, et c'est beaucoup plus rapide).
+
+Le dossier extrait peut être supprimé une fois l'installation terminée.

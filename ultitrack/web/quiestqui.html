@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qui est qui – Ultimate tracking</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f7f5,#0a1610);--ink:light-dark(#10231a,#e8f2ec);--mute:light-dark(#4d6157,#9fb4a8);--pane:light-dark(#ffffff,#12241a);--rule:light-dark(#d3e2d8,#24402f);--grass:#2f8f4e;--C:#ffffff;--F:#3a3f4a;--warn:#e0322b;--sel:#ffd400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+header{background:var(--grass);color:#fff;padding:6px 16px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+h1{font:700 24px "Segoe UI",system-ui,sans-serif;margin:0}
+header .help{color:#e6f5ea;font-size:14px;flex:1}
+#prog{font:700 18px "Segoe UI",system-ui,sans-serif}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:12px;padding:10px 12px;min-height:0}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+.left{display:flex;flex-direction:column;gap:8px;min-height:0;align-items:center}
+.stage{position:relative;background:#000;border-radius:6px;overflow:hidden;width:min(100%,calc((100vh - 150px)*16/9));aspect-ratio:16/9}
+.stage img{display:block;width:100%;height:100%}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.stage rect{cursor:pointer}
+#bl{position:absolute;right:8px;top:8px;z-index:4;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;font-size:22px;background:#000a;color:#fff;border:2px solid #fff8}
+#bl.on{background:var(--sel);color:#000;border-color:#000}
+.loupe{position:fixed;width:280px;height:280px;border-radius:50%;border:3px solid var(--sel);pointer-events:none;display:none;background-repeat:no-repeat;background-color:#000;z-index:20;box-shadow:0 4px 14px #0008}
+#edlist{position:absolute;display:none;z-index:3;width:220px;max-height:60%;overflow:auto;background:#fff;color:#10231a;border:2px solid var(--sel);border-radius:6px;box-shadow:0 6px 18px #0006}
+#edlist button{display:flex;gap:8px;align-items:center;width:100%;min-height:34px;border:0;border-bottom:1px solid #e4ece7;border-radius:0;background:#fff;color:#10231a;font:600 15px Barlow,sans-serif;text-align:left;padding:0 8px}
+#edlist button:hover,#edlist button.on{background:#fff6c2}
+#edlist i{width:22px;height:22px;flex:none;border-radius:50%;border:2px solid #000;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700}
+#edlist .muted{padding:6px 8px;margin:0}
+#ed{position:absolute;display:none;height:30px;width:180px;padding:0 8px;font:700 16px Barlow,sans-serif;border:2px solid var(--sel);border-radius:6px;background:#fff;color:#10231a;z-index:2}
+.ctl{display:flex;gap:8px;align-items:center;width:min(100%,calc((100vh - 150px)*16/9))}
+button,input[type=text],select{font:600 15px Barlow,sans-serif;min-height:40px;border-radius:8px;border:1px solid var(--rule);padding:0 12px;background:var(--pane);color:var(--ink)}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+.primary{background:var(--grass);color:#fff;border-color:var(--grass)}
+#scrub{flex:1;height:40px;accent-color:var(--grass)}
+#time{font:700 22px "Segoe UI",system-ui,sans-serif;min-width:64px;text-align:right}
+aside{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+.box{background:var(--pane);border:1px solid var(--rule);border-radius:8px;padding:10px}
+h2{font:700 18px "Segoe UI",system-ui,sans-serif;margin:0 0 6px}
+.plan{background:#1f6b39;border-radius:6px;padding:4px}
+.plan svg{display:block;width:100%;height:auto}
+.pl{display:grid;gap:4px}
+.pl div{display:grid;grid-template-columns:28px minmax(0,1fr) 92px;gap:6px;align-items:center;border-radius:6px;padding:2px}
+.pl div.on{background:light-dark(#fff6c2,#3a3410)}
+.pl input{min-height:32px;padding:0 8px;font-size:15px;width:100%}
+.pl button{min-height:32px;padding:0 6px;font-size:13px}
+.num{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;border:2px solid #000;cursor:pointer}
+.num.C{background:#fff;color:#000}.num.F{background:var(--F);color:#fff}
+.corr{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:6px}
+.corr button{min-height:42px;padding:0 2px;font-size:16px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.corr small{font-size:11px;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.corr .wide{grid-column:1/-1;font-size:14px}
+.muted{color:var(--mute);font-size:13px;margin:4px 0 0}
+#selinfo{font-weight:600}
+#warn{display:none;background:#ffe3a8;color:#3a2a00;border-radius:8px;padding:8px;font-size:13px}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.teams input{min-height:32px;font-size:14px;width:100%}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:14px;height:10px;border:3px solid;vertical-align:middle;margin-right:4px}
+#rmsg{padding:3px 10px;border-radius:12px;font-weight:600}#rmsg.attente{background:#f5c542;color:#000}#rmsg.ok{background:#2e7d32;color:#fff}
+</style>
+</head>
+<body>
+<header><h1><a href="/" style="color:#fff;text-decoration:none" title="Retour au logiciel">←</a> Qui est qui – <span id="titre">…</span></h1>
+<span class="help">🔍 en haut à droite de l'image : loupe (molette = zoom). Double-clic sur un cadre : nom (un nom déjà pris = « c'est lui »). Clic sur un cadre puis un numéro : corriger. Double-clic sur un joueur sans cadre : le cadre apparaît, choisis qui c'est.</span>
+<span id="prog"></span><button type="button" id="recalc" title="Relance le suivi en tenant compte de tes corrections">Recalculer le suivi</button><span id="rmsg"></span></header>
+<main>
+<section class="left">
+<div class="stage"><img id="im" alt="Les deux caméras à cet instant"><svg id="ov" viewBox="0 0 1280 720" preserveAspectRatio="none" aria-label="Cadres des joueurs"></svg><input type="text" id="ed" aria-label="Nom du joueur" autocomplete="off"><div id="edlist" role="listbox" aria-label="Joueurs"></div><datalist id="names"></datalist><button type="button" id="bl" title="Loupe (touche L)" aria-pressed="false">🔍</button></div><div class="loupe" id="lp"></div>
+<div class="ctl">
+<button type="button" id="prev" aria-label="Image précédente">◀</button>
+<button type="button" id="play" class="primary">Lecture</button>
+<button type="button" id="next" aria-label="Image suivante">▶</button>
+<select id="show" aria-label="Équipes affichées"><option value="all">Les deux équipes</option><option value="C">Seulement maillots clairs</option><option value="F">Seulement maillots foncés</option></select>
+<select id="speed" aria-label="Vitesse"><option value="1">Vitesse ×1</option><option value="0.5">×0,5</option><option value="0.25">×0,25</option></select>
+<input type="range" id="scrub" min="0" max="0" step="1" value="0" aria-label="Temps">
+<span id="time">0,0 s</span>
+</div>
+<div class="legend"><span><i style="border-color:#fff;background:#000"></i>maillot clair</span><span><i style="border-color:var(--F)"></i>maillot foncé</span><span><i style="border-color:var(--warn)"></i>personne non suivie</span><span><i style="border-color:var(--sel);border-style:dashed"></i>corrigé ou placé par toi</span><span>Numéro rouge = position devinée</span></div>
+</section>
+<aside>
+<div id="warn"></div>
+<div class="plan"><svg id="pl" viewBox="-1.5 -1.5 43 23" aria-label="Plan du terrain"></svg></div>
+<div class="box">
+<h2>Cadre sélectionné</h2>
+<div id="selinfo">Aucun. Cliquez sur un cadre.</div>
+<div class="corr" id="selteam" style="grid-template-columns:1fr 1fr"></div>
+<p class="muted" style="margin-top:8px">C'est en fait :</p>
+<div class="corr" id="corr"></div>
+<p class="muted">Raccourcis : flèches = image par image, espace = lecture, 1 à 9 et 0 (pour 10) = numéro, Échap = désélectionner. Une correction vaut pour toute la suite du point : avance dans l'ordre et corrige à la première image fausse.</p>
+</div>
+<div class="box">
+<h2 id="hj">Les joueurs</h2>
+<div class="pl" id="players"></div>
+<p class="muted">Cliquez sur la pastille pour changer l'équipe d'un joueur.</p>
+</div>
+<div class="box">
+<h2>Noms des équipes</h2>
+<div class="teams"><input type="text" id="nC" aria-label="Nom de l'équipe en maillots clairs"><input type="text" id="nF" aria-label="Nom de l'équipe en maillots foncés"></div>
+</div>
+</aside>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const Q=new URLSearchParams(location.search),SID=encodeURIComponent(Q.get('seance')||''),PT=+(Q.get('point')||0);
+let show='all';try{show=localStorage.getItem('qq10show')||'all'}catch(e){}
+let D=null,k=0,sel=null,selP=0,playing=false,timer=null,pendingName='';
+const API=`/api/seance/${SID}/point/${PT}/`;
+let names={},teamOv={},corr={},pts={},teams={C:'Maillots clairs',F:'Maillots foncés'};
+const N=()=>D?D.frames.length:0;
+const T=()=>D.frames[k].t;
+const teamOf=n=>teamOv[n]||(D.joueurs[n-1].team==='clair'?'C':'F');
+const pname=n=>names[n]||`Joueur ${n}`;
+let affiche='';
+// majuscule au début de chaque prénom (« jean-marc » → « Jean-Marc »)
+const majuscules=v=>String(v||'').replace(/(^|[\s'’-])(\p{Ll})/gu,(m,a,b)=>a+b.toUpperCase());
+const kid=s=>s.replace(/[^A-Za-z0-9_.~:@+-]/g,'_');
+const ckey=b=>kid(`${T()}_${b[5]}_${b[6]}_${b[7]}`);
+const findByName=v=>{v=v.trim().toLowerCase();if(!v)return 0;for(const j of D.joueurs)if((names[j.n]||'').toLowerCase()===v)return j.n;return 0};
+// affectation des cadres à cet instant : suivi automatique + corrections, un joueur à un seul endroit
+// une correction vaut pour la suite du point : à partir de son instant, le joueur « auto » du cadre
+// et le joueur choisi échangent leurs numéros (c'est l'erreur classique quand deux joueurs se croisent)
+// … et remonte dans le passé tant que le suivi n'a pas perdu ce joueur de vue (0,6 s) ni croisé une autre correction
+const tIdx=t=>Math.max(0,D.frames.findIndex(f=>f.t>=t-1e-6));
+const startOf=c=>{const L=Object.values(corr).map(o=>({...o,auto:autoNow(o)})).filter(o=>o.at!==c.at&&o.auto>0&&o.t<c.t&&(o.auto===c.auto||o.joueur===c.joueur||o.auto===c.joueur||o.joueur===c.auto));
+ const stop=L.length?Math.max(...L.map(o=>o.t)):-1;let j=tIdx(c.t),miss=0;
+ while(j>0&&D.frames[j-1].t>stop+1e-6){const vu=D.frames[j-1].p[c.auto-1][2];miss=vu?0:miss+1;if(miss>=3){j+=2;break}j--}
+ return D.frames[Math.min(j,tIdx(c.t))].t};
+let PC=null,PCk='';
+// numéro automatique actuel du cadre corrigé (si le suivi a été recalculé avec la correction, c'est déjà le bon joueur)
+const autoNow=c=>{const f=D.frames[tIdx(c.t)];if(!f||Math.abs(f.t-c.t)>1e-6)return c.auto;const b=f.b.find(b=>b[5]===c.v&&Math.abs(b[6]-c.gx)<0.06&&Math.abs(b[7]-c.gy)<0.06);return b?b[4]:c.auto};
+const perm=()=>{const key=JSON.stringify(corr);if(key!==PCk){PCk=key;PC=Object.values(corr).map(c=>({...c,auto:autoNow(c)})).filter(c=>c.auto>0&&c.joueur>0).map(c=>({...c,ts:startOf(c)})).sort((x,y)=>x.ts-y.ts||x.t-y.t||String(x.at).localeCompare(String(y.at)))}
+ const P=Array.from({length:D.joueurs.length+1},(_,i)=>i);
+ PC.filter(c=>c.ts<=T()+1e-6).forEach(c=>{
+  const a=c.auto,cur=P[a];if(cur===c.joueur)return;const b=P.indexOf(c.joueur);P[b]=cur;P[a]=c.joueur});
+ return P};
+const autoOf=n=>perm().indexOf(n);
+const eff=()=>{
+ const PM=perm(),f=D.frames[k],a=f.b.map(b=>b[4]>0?PM[b[4]]:b[4]),fixed=f.b.map(b=>!!corr[ckey(b)]);
+ f.b.forEach((b,i)=>{if(fixed[i])a[i]=corr[ckey(b)].joueur});
+ const P=Object.values(pts).filter(p=>p.t===T());
+ f.b.forEach((b,i)=>{if(!fixed[i])return;const n=a[i];if(n<=0)return;
+  f.b.forEach((c,j)=>{if(j===i||fixed[j]||a[j]!==n)return;if(c[5]===b[5]||Math.hypot(c[6]-b[6],c[7]-b[7])>4)a[j]=-1})});
+ P.forEach(p=>{if(p.joueur>0)f.b.forEach((c,j)=>{if(!fixed[j]&&a[j]===p.joueur&&c[5]===p.v)a[j]=-1})});
+ return {a,fixed,P};
+};
+const put=async(chemin,valeur)=>{try{const r=await fetch(API+'saisie',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chemin,valeur})});if(!r.ok)throw new Error((await r.json()).erreur);$('warn').style.display='none'}catch(e){$('warn').style.display='block';$('warn').textContent='Erreur d\'enregistrement : '+e.message}};
+const urlIm=i=>`/api/seance/${SID}/image?t=${D.frames[i].t}&l=1280`;
+const pre=[];
+const col=n=>n>0?(teamOf(n)==='C'?'#ffffff':'#3a3f4a'):'#e0322b';
+const draw=()=>{
+ if(!D)return;const f=D.frames[k],{a,fixed,P}=eff();
+ $('time').textContent=f.t.toFixed(1).replace('.',',')+' s';$('scrub').value=k;
+ const src=urlIm(k),neuf=$('im').getAttribute('src')!==src;if(neuf)$('im').src=src;
+ for(let j=k+1;j<Math.min(N(),k+6);j++){const u=urlIm(j);if(!pre.includes(u)){const im=new Image();im.src=u;pre.push(u);if(pre.length>40)pre.shift()}}
+ let s='';
+ f.b.forEach((b,i)=>{const[x1,y1,x2,y2]=b,p=a[i],on=sel&&sel.kind==='b'&&sel.i===i;
+  if(p>0&&show!=='all'&&teamOf(p)!==show&&!on)return;
+  s+=`<rect data-i="${i}" x="${x1}" y="${y1}" width="${x2-x1}" height="${y2-y1}" fill="${on?'#ffd400':'#000'}" fill-opacity="${on?.25:.01}" stroke="#000" stroke-width="5" rx="2"/>`;
+  s+=`<rect x="${x1}" y="${y1}" width="${x2-x1}" height="${y2-y1}" fill="none" stroke="${on?'#ffd400':col(p)}" stroke-width="${on?3.5:2.5}" ${fixed[i]?'stroke-dasharray="6 3"':''} rx="2" style="pointer-events:none"/>`;
+  if(p>0){const ap=autoOf(p),vu=ap>0?f.p[ap-1][2]:1;s+=`<text data-i="${i}" data-edit="1" x="${x1}" y="${y1-4}" fill="${vu?'#fff':'#ff6b5e'}" stroke="#000" stroke-width="3" paint-order="stroke" font-size="13" font-weight="700" font-family="Segoe UI,Arial,sans-serif" style="cursor:text">${p} · ${esc(pname(p))}</text>`}
+ });
+ const PP=P.slice();if(sel&&sel.kind==='new'&&sel.t===T())PP.push({x:sel.x,y:sel.y,bw:sel.bw,bh:sel.bh,joueur:0,key:'new'});
+ PP.forEach(p=>{if(p.joueur>0&&show!=='all'&&teamOf(p.joueur)!==show)return;const on=sel&&((sel.kind==='p'&&sel.key===p.key)||(p.key==='new'));
+  const bh=p.bh||0,bw=p.bw||0,c=p.joueur>0?col(p.joueur):'#ffd400';
+  s+=`<g data-pk="${esc(p.key)}" style="cursor:pointer">`+(bh?`<rect x="${p.x-bw/2}" y="${p.y-bh}" width="${bw}" height="${bh}" fill="${on?'#ffd400':'#000'}" fill-opacity="${on?.25:.01}" stroke="#000" stroke-width="5" rx="2"/><rect x="${p.x-bw/2}" y="${p.y-bh}" width="${bw}" height="${bh}" fill="none" stroke="${on?'#ffd400':c}" stroke-width="3" stroke-dasharray="6 3" rx="2"/>`:`<circle cx="${p.x}" cy="${p.y}" r="9" fill="${c}" fill-opacity=".5" stroke="${on?'#ffd400':'#000'}" stroke-width="3" stroke-dasharray="4 2"/>`)+(p.joueur>0?`<text x="${bh?p.x-bw/2:p.x+10}" y="${bh?p.y-bh-4:p.y-8}" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" font-size="13" font-weight="700" font-family="Segoe UI,Arial,sans-serif">${p.joueur} · ${esc(pname(p.joueur))}</text>`:'')+`</g>`});
+ // les cadres attendent leur image (sinon ils sont en avance pendant la lecture)
+ if(neuf){const im=$('im');im.onload=im.onerror=()=>{if(im.getAttribute('src')===src){$('ov').innerHTML=s;affiche=src}}}else $('ov').innerHTML=s;
+ const TL=D.terrain.longueur,Tl=D.terrain.largeur,Te=D.terrain.en_but;
+ let q=`<rect x="0" y="0" width="${TL}" height="${Tl}" fill="#2f8f4e" stroke="#fff" stroke-width=".15"/><line x1="${Te}" y1="0" x2="${Te}" y2="${Tl}" stroke="#fff" stroke-width=".1"/><line x1="${TL-Te}" y1="0" x2="${TL-Te}" y2="${Tl}" stroke="#fff" stroke-width=".1"/><line x1="${TL/2}" y1="0" x2="${TL/2}" y2="${Tl}" stroke="#fff" stroke-width=".06" stroke-dasharray=".5 .5"/><text x="${TL/2}" y="${Tl+1.3}" fill="#fff" font-size="1" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif">côté caméras</text>`;
+ const PM=perm();f.p.forEach(([x,y,vu],i)=>{const n=PM[i+1],C=teamOf(n)==='C',on=selP===n,hid=show!=='all'&&teamOf(n)!==show;
+  q+=`<circle data-n="${n}" opacity="${hid?.3:1}" cx="${x}" cy="${Tl-y}" r="${on?1:.8}" fill="${C?'#fff':'#3a3f4a'}" stroke="${on?'#ffd400':vu?'#000':'#e0322b'}" stroke-width="${on?.3:.15}" style="cursor:pointer"/><text x="${x}" y="${Tl-y+.35}" font-size="1" text-anchor="middle" font-weight="700" font-family="Segoe UI,Arial,sans-serif" fill="${C?'#000':'#fff'}" style="pointer-events:none">${n}</text>`});
+ $('pl').innerHTML=q;
+};
+const players=()=>{
+ if(!D)return;
+ $('players').innerHTML=D.joueurs.map(j=>{const n=j.n,t=teamOf(n);return `<div class="${selP===n?'on':''}"><span class="num ${t}" data-t="${n}" role="button" tabindex="0" title="Changer d'équipe">${n}</span><input type="text" data-n="${n}" value="${esc(names[n]||'')}" placeholder="Joueur ${n}" aria-label="Nom du joueur ${n}"><button type="button" data-t="${n}">${esc(t==='C'?teams.C:teams.F)}</button></div>`}).join('');
+ $('names').innerHTML=D.joueurs.filter(j=>names[j.n]).map(j=>`<option value="${esc(names[j.n])}">`).join('');
+ const done=Object.values(names).filter(Boolean).length,nc=Object.keys(corr).length+Object.keys(pts).length;
+ $('prog').textContent=`${done} / ${D.joueurs.length} nommés · ${nc} correction${nc>1?'s':''}`;
+ $('nC').value=teams.C;$('nF').value=teams.F;$('show').options[1].text='Seulement '+teams.C;$('show').options[2].text='Seulement '+teams.F;
+};
+const selPlayer=()=>{if(!sel)return 0;if(sel.kind==='b')return eff().a[sel.i];if(sel.kind==='p')return pts[sel.key]?.joueur||0;return 0};
+const panel=()=>{
+ if(!D)return;
+ if(sel&&sel.kind==='b'&&!D.frames[k].b[sel.i])sel=null;
+ if(sel&&sel.kind==='p'&&(!pts[sel.key]||pts[sel.key].t!==T()))sel=null;
+ if(sel&&sel.kind==='new'&&sel.t!==T())sel=null;
+ if(!sel){$('selinfo').textContent='Aucun. Clic sur un cadre, ou double-clic sur un joueur sans cadre.';$('corr').innerHTML='';$('selteam').innerHTML='';return}
+ const p=selPlayer();
+ $('selinfo').textContent=sel.kind==='new'?(pendingName?`Placer « ${pendingName} » ici : quel numéro ?`:'Placer un joueur ici : quel numéro ?'):(p>0?`${p} · ${pname(p)}. C'est bien lui ?`:(pendingName?`« ${pendingName} » : quel numéro ?`:'Personne. C\'est qui ?'));
+ $('selteam').innerHTML=p>0?`<button type="button" data-team="C" class="${teamOf(p)==='C'?'primary':''}">${esc(teams.C)}</button><button type="button" data-team="F" class="${teamOf(p)==='F'?'primary':''}">${esc(teams.F)}</button>`:'';
+ const isFix=sel.kind==='p'||(sel.kind==='b'&&corr[ckey(D.frames[k].b[sel.i])]);
+ $('corr').innerHTML=D.joueurs.map(j=>`<button type="button" data-c="${j.n}" class="${p===j.n?'primary':''}" title="${esc(pname(j.n))}">${j.n}<small>${esc(names[j.n]||'')}</small></button>`).join('')+(sel.kind==='b'?`<button type="button" class="wide" data-c="-1">Pas un joueur (public…)</button>`:'')+(isFix?`<button type="button" class="wide" data-c="0">${sel.kind==='p'?'Retirer ce point':'Annuler ma correction'}</button>`:'')+(sel.kind==='new'?`<button type="button" class="wide" data-c="0">Annuler</button>`:'');
+};
+const all=()=>{players();panel();draw()};
+const setCorr=async c=>{
+ if(!sel)return;
+ if(sel.kind==='b'){const b=D.frames[k].b[sel.i],key=ckey(b);
+  if(c===0){delete corr[key];await put('corrections/'+key,null)}
+  else{const v={t:T(),v:b[5],gx:b[6],gy:b[7],auto:b[4],joueur:c,at:new Date().toISOString()};corr[key]=v;await put('corrections/'+key,v)}}
+ else if(sel.kind==='p'){if(c===0){delete pts[sel.key];await put('points/'+sel.key,null);sel=null}else{pts[sel.key].joueur=c;const {key:_,...v}=pts[sel.key];await put('points/'+sel.key,v)}}
+ else if(sel.kind==='new'){if(c===0){sel=null}else{const key=kid(`${T()}_${sel.v}_${Math.round(sel.x)}_${Math.round(sel.y)}`);const v={t:T(),v:sel.v,x:Math.round(sel.x),y:Math.round(sel.y),bw:Math.round(sel.bw||0),bh:Math.round(sel.bh||0),joueur:c,at:new Date().toISOString()};pts[key]={...v,key};await put('points/'+key,v);sel={kind:'p',key}}}
+ if(c>0){if(pendingName&&!names[c])await setName(c,pendingName);selP=c}
+ recalculBientot();
+ pendingName='';all();
+};
+const setName=async(n,v)=>{v=majuscules(v.trim());if((names[n]||'')===v)return;names[n]=v;await put('joueurs/'+n,{name:v,team:teamOf(n)});all()};
+const setTeam=async(n,t)=>{teamOv[n]=t;await put('joueurs/'+n,{name:names[n]||'',team:t});all()};
+const flipTeam=n=>setTeam(n,teamOf(n)==='C'?'F':'C');
+// édition sur l'image : nom déjà pris = « ce cadre, c'est lui » ; nouveau nom = renommer
+let edOn=false;
+const openEd=(x,y)=>{if(playing)toggle();edOn=true;const ed=$('ed'),p=selPlayer();
+ ed.style.left=Math.min(D.W-190,Math.max(0,x))/D.W*100+'%';ed.style.top=Math.max(0,y-24)/D.H*100+'%';ed.value=p>0?(names[p]||''):'';ed.placeholder=p>0?`Nom du joueur ${p}`:'Nom du joueur';ed.style.display='block';const L=$('edlist');L.style.left=ed.style.left;L.style.top=`calc(${ed.style.top} + 32px)`;L.style.display='block';fillList('');ed.focus();ed.select()};
+const fillList=q=>{q=q.trim().toLowerCase();const p=selPlayer();
+ const J=D.joueurs.filter(j=>!q||String(j.n)===q||(names[j.n]||'').toLowerCase().includes(q)).sort((a,b)=>(!!names[b.n]-!!names[a.n])||a.n-b.n);
+ $('edlist').innerHTML=(J.length?J.map(j=>{const C=teamOf(j.n)==='C';return `<button type="button" data-m="${j.n}" class="${p===j.n?'on':''}"><i style="background:${C?'#fff':'#3a3f4a'};color:${C?'#000':'#fff'}">${j.n}</i>${esc(names[j.n]||'Joueur '+j.n)}</button>`}).join(''):'')+(q&&!findByName(q)?`<p class="muted">Entrée : ${p>0?'renommer le joueur '+p:'nouveau nom'} en « ${esc(q)} »</p>`:'')};
+$('ed').addEventListener('input',e=>fillList(e.target.value));
+$('edlist').addEventListener('mousedown',e=>{const b=e.target.closest('[data-m]');if(!b)return;e.preventDefault();const m=+b.dataset.m;edOn=false;$('ed').style.display='none';$('edlist').style.display='none';if(m!==selPlayer())setCorr(m)});
+const closeEd=async ok=>{if(!edOn)return;edOn=false;const ed=$('ed');ed.style.display='none';$('edlist').style.display='none';if(!ok)return;
+ const v=ed.value.trim(),p=selPlayer();if(!v)return;const m=findByName(v);
+ if(m&&m!==p){await setCorr(m);return}
+ if(m===p&&p>0)return;
+ if(p>0)await setName(p,v);else{pendingName=v;panel()}};
+$('ed').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();closeEd(true)}if(e.key==='Escape'){e.preventDefault();closeEd(false)}});
+$('ed').addEventListener('blur',()=>closeEd(true));
+let lastC={id:'',t:0};
+// taille d'un joueur à cet endroit de l'image, d'après les cadres voisins de la même vue
+const estH=(v,yc)=>{const B=D.frames[k].b.filter(b=>b[5]===v).map(b=>[b[3],b[3]-b[1]]);
+ let h=v==='T'?40:45;if(!B.length)return h;
+ for(let it=0;it<3;it++){const feet=yc+h/2;const near=B.slice().sort((p,q)=>Math.abs(p[0]-feet)-Math.abs(q[0]-feet)).slice(0,3);h=near.reduce((s,p)=>s+p[1],0)/near.length}
+ return Math.max(12,Math.min(260,h))};
+const svgXY=e=>{const r=$('ov').getBoundingClientRect();return[(e.clientX-r.left)/r.width*D.W,(e.clientY-r.top)/r.height*D.H]};
+$('ov').addEventListener('click',e=>{
+ const r=e.target.closest('[data-i]'),g=e.target.closest('[data-pk]'),now=Date.now();
+ let id='',dbl=false;
+ if(r){const i=+r.dataset.i;id='b'+i;dbl=lastC.id===id&&now-lastC.t<450;sel={kind:'b',i};pendingName='';const p=selPlayer();if(p>0)selP=p;
+  if(r.dataset.edit||dbl){all();const b=D.frames[k].b[i];openEd(b[2]+8,b[1]+24);lastC={id:'',t:0};return}}
+ else if(g){const key=g.dataset.pk;if(key==='new')return;id='p'+key;dbl=lastC.id===id&&now-lastC.t<450;sel={kind:'p',key};pendingName='';const p=selPlayer();if(p>0)selP=p;
+  if(dbl){all();const q=pts[key];openEd(q.x+(q.bw||0)/2+8,q.y-(q.bh||0)+24);lastC={id:'',t:0};return}}
+ else{const[x,y]=svgXY(e);
+  if(lastC.id==='n'&&now-lastC.t<450&&Math.hypot(x-lastC.x,y-lastC.y)<25){
+   // double-clic sur un joueur sans cadre : cadre à sa taille, puis la liste des joueurs
+   const v=y<D.cy?'T':'B',h=estH(v,y),w=h*0.42;let feet=y+h/2;if(v==='T')feet=Math.min(feet,D.cy-1);
+   sel={kind:'new',t:T(),x,y:feet,bw:w,bh:h,v};pendingName='';lastC={id:'',t:0};all();openEd(x+w/2+8,feet-h+24);return}
+  sel=null;pendingName='';lastC={id:'n',t:now,x,y};all();return}
+ lastC={id,t:dbl?0:now};all()});
+$('ov').addEventListener('dblclick',e=>e.preventDefault());
+$('pl').addEventListener('click',e=>{const c=e.target.closest('[data-n]');if(c){selP=+c.dataset.n;players();draw()}});
+$('corr').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)setCorr(+b.dataset.c)});
+$('selteam').addEventListener('click',e=>{const b=e.target.closest('[data-team]');const p=selPlayer();if(b&&p>0)setTeam(p,b.dataset.team)});
+$('players').addEventListener('click',e=>{const t=e.target.closest('[data-t]');if(t)flipTeam(+t.dataset.t)});
+$('players').addEventListener('keydown',e=>{if(e.target.matches('input')&&e.key==='Enter'){e.preventDefault();e.target.blur()}if(e.target.matches('.num')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();flipTeam(+e.target.dataset.t)}});
+$('players').addEventListener('focusout',e=>{if(e.target.matches('input[data-n]'))setName(+e.target.dataset.n,e.target.value)});
+$('players').addEventListener('focusin',e=>{if(e.target.matches('input[data-n]')){selP=+e.target.dataset.n;draw()}});
+const saveTeams=async()=>{teams={C:$('nC').value.trim()||'Maillots clairs',F:$('nF').value.trim()||'Maillots foncés'};await put('config/equipes',teams);all()};
+['nC','nF'].forEach(id=>{$(id).addEventListener('change',saveTeams);$(id).addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()})});
+const go=i=>{k=Math.max(0,Math.min(N()-1,i));if(sel&&sel.kind!=='new')sel=null;draw();panel()};
+const toggle=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Lecture';clearInterval(timer);if(playing)timer=setInterval(()=>{if(k>=N()-1){toggle();return}if(affiche!==urlIm(k))return;go(k+1)},200/+$('speed').value)};
+$('prev').addEventListener('click',()=>go(k-1));$('next').addEventListener('click',()=>go(k+1));$('play').addEventListener('click',toggle);
+$('show').value=show;$('show').addEventListener('change',e=>{show=e.target.value;try{localStorage.setItem('qq10show',show)}catch(_){}draw()});
+$('speed').addEventListener('change',()=>{if(playing){toggle();toggle()}});
+$('scrub').addEventListener('input',e=>go(+e.target.value));
+// loupe : un clic sur 🔍 l'allume, elle suit la souris et grossit l'image en haute définition
+let loupeOn=false;
+const lp=$('lp'),stg=document.querySelector('.stage');
+const basculeLoupe=()=>{loupeOn=!loupeOn;$('bl').classList.toggle('on',loupeOn);$('bl').setAttribute('aria-pressed',loupeOn);if(!loupeOn)lp.style.display='none'};
+$('bl').addEventListener('click',e=>{e.stopPropagation();basculeLoupe()});
+let Z=3,lastE=null;
+const placeLoupe=e=>{if(!loupeOn||!D)return;lastE=e;const r=$('im').getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,T=280,m=8;
+ // image en pleine définition (4K) : nette même grossie
+ const u=`/api/seance/${SID}/image?t=${D.frames[k].t}&l=3840`;if(lp.dataset.u!==u){lp.dataset.u=u;lp.style.backgroundImage=`url("${u}")`}
+ // toujours dans l'écran : au-dessus de la souris, sinon en dessous ; à droite, sinon à gauche
+ let top=e.clientY-T-24;if(top<m)top=Math.min(innerHeight-T-m,e.clientY+24);
+ let left=e.clientX+24;if(left+T>innerWidth-m)left=e.clientX-T-24;
+ lp.style.display='block';lp.style.left=left+'px';lp.style.top=top+'px';
+ lp.style.backgroundSize=`${r.width*Z}px ${r.height*Z}px`;lp.style.backgroundPosition=`${-(x*Z-T/2)}px ${-(y*Z-T/2)}px`};
+stg.addEventListener('pointermove',placeLoupe);
+// molette : plus ou moins de zoom (de ×2 à ×6)
+stg.addEventListener('wheel',e=>{if(!loupeOn)return;e.preventDefault();Z=Math.max(2,Math.min(6,Z*(e.deltaY<0?1.2:1/1.2)));if(lastE)placeLoupe(lastE)},{passive:false});
+stg.addEventListener('pointerleave',()=>{lp.style.display='none'});
+document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea'))return;
+ if(e.key==='l'||e.key==='L'){basculeLoupe();return}
+ if(e.key==='ArrowRight'){e.preventDefault();go(k+1)}else if(e.key==='ArrowLeft'){e.preventDefault();go(k-1)}
+ else if(e.key===' '){e.preventDefault();toggle()}
+ else if(e.key==='Escape'){sel=null;all()}
+ else if(/^[0-9]$/.test(e.key)&&sel){setCorr(e.key==='0'?10:+e.key)}});
+const charger=async()=>{const r=await fetch(API+'qq'),d=await r.json();
+ if(!d.qq){$('selinfo').textContent='Le suivi de ce point n\'est pas encore calculé : reviens au logiciel, étape « Qui est qui ».';return}
+ D=d.qq;const S=d.saisies;$('titre').textContent=`${d.seance} · point ${d.point}`;document.title=`Qui est qui – point ${d.point}`;
+ $('ov').setAttribute('viewBox',`0 0 ${D.W} ${D.H}`);$('hj').textContent=`Les ${D.joueurs.length} joueurs`;
+ const pl=$('pl');pl.setAttribute('viewBox',`-1.5 -1.5 ${D.terrain.longueur+3} ${D.terrain.largeur+3}`);
+ names={};teamOv={};for(const[n,v]of Object.entries(S.joueurs)){names[n]=majuscules(v.name||'');if(v.team)teamOv[n]=v.team}
+ corr=S.corrections;pts={};for(const[key,v]of Object.entries(S.points))pts[key]={...v,key};teams={C:S.equipes.C||teams.C,F:S.equipes.F||teams.F};
+ PCk='';k=Math.min(k,N()-1);$('scrub').max=N()-1;all()};
+charger().catch(e=>{$('selinfo').textContent='Données introuvables : '+e.message});
+// Recalcul du suivi de tout le point : au clic, ou tout seul 1,5 s après la dernière correction
+let enCours=false,encore=false,minuteur=null;
+const recalculer=async()=>{if(enCours){encore=true;return}enCours=true;const b=$('recalc');b.disabled=true;$('rmsg').textContent='⏳ Mise à jour du suivi…';$('rmsg').className='attente';
+ try{await fetch(API+'suivi',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  for(;;){await new Promise(r=>setTimeout(r,500));const L=await(await fetch(`/api/taches?seance=${SID}`)).json();const t=L.find(x=>x.cle.endsWith('/suivi_'+PT));
+   if(t&&t.etat==='en cours'){$('rmsg').textContent=`⏳ Mise à jour du suivi : ${Math.round(100*t.avancement)} %`+(t.reste_s?` (encore ${t.reste_s} s)`:'')}
+   if(t&&t.etat!=='en cours'){if(t.etat==='fini'){if(!sel||sel.kind!=='new')sel=null;await charger();$('rmsg').textContent='Suivi à jour ✓';$('rmsg').className='ok'}else{$('rmsg').textContent=t.message;$('rmsg').className='attente'}break}}}
+ catch(e){$('rmsg').textContent=e.message}
+ enCours=false;b.disabled=false;if(encore){encore=false;recalculer()}};
+const recalculBientot=()=>{clearTimeout(minuteur);$('rmsg').textContent='Mise à jour du suivi dans un instant…';$('rmsg').className='attente';minuteur=setTimeout(recalculer,1500)};
+$('recalc').addEventListener('click',()=>{clearTimeout(minuteur);recalculer()});
+}
+</script>
+</body>
+</html>

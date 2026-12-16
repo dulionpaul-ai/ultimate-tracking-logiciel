@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ultimate tracking</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f7f5,#0a1610);--ink:light-dark(#10231a,#e8f2ec);--mute:light-dark(#4d6157,#9fb4a8);--pane:light-dark(#ffffff,#12241a);--rule:light-dark(#d3e2d8,#24402f);--grass:#2f8f4e;--sel:#ffd400;--warn:#e0322b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
+header{background:var(--grass);color:#fff;padding:8px 18px;display:flex;gap:16px;align-items:center}
+header h1{font-size:22px;margin:0;cursor:pointer}
+header .seance{font-size:17px;opacity:.9}
+main{flex:1;display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;padding:14px 18px;min-height:0}
+main.accueil{display:block;max-width:900px;margin:0 auto;width:100%}
+nav{display:flex;flex-direction:column;gap:6px}
+nav button{display:flex;align-items:center;gap:10px;text-align:left;width:100%;min-height:48px}
+nav button.on{outline:3px solid var(--grass);outline-offset:-3px}
+nav .ok{width:24px;height:24px;flex:none;border-radius:50%;display:grid;place-items:center;border:2px solid var(--rule);font-size:14px}
+nav .ok.fait{background:var(--grass);border-color:var(--grass);color:#fff}
+nav small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+section{background:var(--pane);border:1px solid var(--rule);border-radius:10px;padding:16px 18px;overflow:auto}
+h2{margin:0 0 8px;font-size:21px}
+p{margin:6px 0}
+.muted{color:var(--mute);font-size:14px}
+button,input,select{font:600 16px "Segoe UI",system-ui,sans-serif;min-height:42px;border-radius:8px;border:1px solid var(--rule);padding:0 14px;background:var(--pane);color:var(--ink)}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+.primary{background:var(--grass);color:#fff;border-color:var(--grass)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.liste{display:grid;gap:8px;margin-top:12px}
+.liste button{display:flex;justify-content:space-between;text-align:left;min-height:54px}
+.stage{position:relative;width:100%;max-width:1100px;background:#000;border-radius:8px;overflow:hidden;user-select:none}
+.stage img{display:block;width:100%}
+.ligne{position:absolute;left:0;right:0;height:0;border-top:3px dashed var(--sel);cursor:ns-resize}
+.ligne span{position:absolute;right:8px;top:-30px;background:var(--sel);color:#000;font-weight:700;padding:2px 8px;border-radius:5px;font-size:14px}
+.barre{height:16px;border-radius:8px;background:var(--rule);overflow:hidden;margin:10px 0}
+.barre i{display:block;height:100%;background:var(--grass);width:0;transition:width .4s}
+.erreur{color:var(--warn);font-weight:600}
+.bientot{border:2px dashed var(--rule);border-radius:10px;padding:16px;color:var(--mute)}
+.cal{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px;align-items:start}
+.cal .stage{cursor:crosshair;touch-action:none}
+.cal .stage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cal1 .stage{max-width:none;cursor:crosshair;touch-action:none}
+.cal1 .stage svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.consigne.grande{font-size:24px;font-weight:700;line-height:1.3}
+.consigne.grande small{display:block;font-size:13px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.consigne.grande em{display:block;font-size:15px;font-weight:400;font-style:normal;color:var(--mute);margin-top:4px}
+.consigne{background:light-dark(#fff8cc,#3a3200);border-left:5px solid var(--sel);padding:8px 12px;border-radius:6px;margin:8px 0}
+.incertain{color:#d08a00;font-weight:700}
+.mk{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border:2px solid #000;border-radius:50%;background:var(--sel);pointer-events:none}
+.mk.l{width:9px;height:9px;margin:-4.5px 0 0 -4.5px;background:#4fc3ff}
+.mk b{position:absolute;left:14px;top:-6px;font:700 12px system-ui;color:#fff;text-shadow:0 0 3px #000;white-space:nowrap}
+.loupe{position:fixed;width:190px;height:190px;border-radius:50%;border:3px solid var(--sel);pointer-events:none;display:none;background-repeat:no-repeat;z-index:5;box-shadow:0 4px 14px #0008}
+.loupe:after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border:1px solid #f00;border-radius:50%}
+.reps{display:grid;gap:4px;max-height:62vh;overflow:auto}
+.reps button{min-height:36px;font-size:14px;font-weight:500;text-align:left;display:flex;justify-content:space-between;gap:6px;padding:0 10px}
+.reps button.on{outline:3px solid var(--sel);outline-offset:-3px}
+.reps button.fait{background:light-dark(#e3f3e8,#173524)}
+.reps h3{font-size:14px;margin:8px 0 2px;color:var(--mute)}
+.pts{display:grid;gap:8px;margin:10px 0}
+.pt{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--rule);border-radius:8px;padding:8px 10px}
+.pt img{width:200px;border-radius:6px}
+.pt input{width:90px}
+.pt .barre{margin:2px 0}
+.bon{color:var(--grass);font-weight:700}.moyen{color:#d08a00;font-weight:700}.mauvais{color:var(--warn);font-weight:700}
+label{display:inline-flex;gap:6px;align-items:center}
+.vers{margin-left:auto;opacity:.75;font-size:13px}
+#maj{background:#fff4cc;border-bottom:2px solid #f5c542;padding:10px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#maj b{font-size:16px}#maj ul{margin:4px 0 0 18px;padding:0;font-size:14px}#maj button{font-size:16px;padding:8px 16px}
+</style>
+</head>
+<body>
+<header><h1 id="home" title="Retour aux séances">Ultimate tracking</h1><span class="seance" id="titre"></span><span id="vers" class="vers"></span></header>
+<div id="maj" hidden></div>
+<main id="main" class="accueil"></main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const api=async(chemin,corps)=>{const r=await fetch('/api/'+chemin,corps===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(corps)});
+ const d=await r.json();if(!r.ok)throw new Error(d.erreur||'Erreur');return d};
+// ——— Mise à jour en un clic ———
+const attendre=ms=>new Promise(r=>setTimeout(r,ms));
+const verifierMaj=async()=>{let e;try{e=await api('maj')}catch{return}
+ $('vers').textContent='version '+e.actuelle+(e.dev?' (travail)':'');
+ if(!e.dispo)return;const z=$('maj');z.hidden=false;
+ z.innerHTML=`<div><b>Nouvelle version ${esc(e.derniere)} disponible</b>${(e.nouveautes||[]).length?'<ul>'+e.nouveautes.map(l=>`<li>${esc(l)}</li>`).join('')+'</ul>':''}</div><button type="button" class="primary" id="majgo">Mettre à jour</button><span id="majmsg"></span>`;
+ $('majgo').onclick=async()=>{$('majgo').disabled=true;const m=$('majmsg');
+  try{await api('maj',{});
+   for(;;){await attendre(700);const t=(await api('taches?seance=maj')).find(x=>x.cle==='maj');if(!t)continue;m.textContent=t.message;
+    if(t.etat==='erreur')throw new Error(t.message);if(t.etat==='fini')break}
+   m.textContent='Redémarrage du logiciel…';await api('maj/redemarrer',{});await attendre(2000);
+   for(let i=0;i<60;i++){try{const v=await api('version');if(v.version===e.derniere){location.reload();return}}catch{}await attendre(1000)}
+   m.textContent='Le logiciel ne redémarre pas : ferme sa fenêtre noire et relance-le depuis l\'icône du bureau.'}
+  catch(err){m.textContent=err.message;$('majgo').disabled=false}}};
+verifierMaj();
+const duree=s=>{s=Math.round(s);const m=Math.floor(s/60);return m?`${m} min ${String(s%60).padStart(2,'0')}`:`${s} s`};
+let S=null,etape='video',suivi=null;
+
+// ——— Accueil : les séances ———
+const accueil=async()=>{S=null;CL=null;clearInterval(suivi);$('titre').textContent='';const m=$('main');m.className='accueil';
+ const L=await api('seances');
+ m.innerHTML=`<section><h2>Mes séances</h2>
+ <p class="muted">Une séance = une vidéo montée (caméra 1 en haut, caméra 2 en bas). Tout est enregistré dans Documents › Ultimate tracking.</p>
+ <div class="row"><input id="nom" placeholder="Nom, ex. Entraînement du 12 janvier" style="flex:1"><button class="primary" id="creer">Nouvelle séance</button></div>
+ <div class="liste">${L.map(s=>`<button data-id="${esc(s.id)}"><span><b>${esc(s.nom)}</b></span><span class="muted">${esc(s.cree)}</span></button>`).join('')||'<p class="muted">Aucune séance pour l\'instant.</p>'}</div></section>`;
+ $('creer').onclick=async()=>{const s=await api('seances',{nom:$('nom').value});ouvrir(s.id)};
+ $('nom').onkeydown=e=>{if(e.key==='Enter')$('creer').click()};
+ m.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>ouvrir(b.dataset.id));
+};
+
+// ——— Une séance : les étapes ———
+const ETAPES=[['video','Vidéo','la vidéo et les réglages'],['coupure','Coupure','la ligne entre les deux vues'],['calage','Calage','les lignes du terrain'],['detection','Détection','repérer les personnes'],['points','Points','début et fin de chaque point'],['suivi','Qui est qui','nommer et corriger'],['exports','Exports','vidéos du plan, données']];
+const ouvrir=async(id,et)=>{S=await api('seance/'+encodeURIComponent(id));$('titre').textContent='› '+S.nom;CL=null;calK={cam1:null,cam2:null};
+ if(et)etape=et;else{const e=S.etapes;etape=ETAPES.map(x=>x[0]).find(k=>!e[k])||'suivi'}
+ dessiner()};
+const recharger=async()=>{S=await api('seance/'+encodeURIComponent(S.id));dessiner()};
+const dessiner=()=>{const m=$('main');m.className='';clearInterval(suivi);document.onkeydown=null;
+ m.innerHTML=`<nav>${ETAPES.map(([k,t,d])=>`<button data-e="${k}" class="${etape===k?'on':''}"><span class="ok ${S.etapes[k]?'fait':''}">${S.etapes[k]?'✓':''}</span><span>${t}<small>${d}</small></span></button>`).join('')}</nav><section id="sec"></section>`;
+ m.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{etape=b.dataset.e;dessiner()});
+ ({video:vVideo,coupure:vCoupure,calage:vCalage,detection:vDetection,points:vPoints,suivi:vSuivi,exports:vExports})[etape]()};
+const sid=()=>encodeURIComponent(S.id);
+const aller=e=>{etape=e;recharger()};
+// temps lisible ↔ secondes (« 1:02.5 » ou « 62.5 »)
+const hms=s=>{s=+s;const m=Math.floor(s/60);return m?`${m}:${(s-60*m).toFixed(1).padStart(4,'0')}`:s.toFixed(1)};
+const sec=t=>{t=String(t).trim().replace(',','.');const p=t.split(':').map(Number);return p.length>1?p[0]*60+p[1]:p[0]};
+
+// Suivre une tâche de fond : barre + message ; « fin » seulement quand elle se termine sous nos yeux
+const veille=(suffixe,zone,fin)=>{clearInterval(suivi);let vu=false;
+ const tick=async()=>{let L;try{L=await api('taches?seance='+sid())}catch(e){return}
+  const t=L.find(x=>x.cle.endsWith('/'+suffixe)),bar=$(zone+'bar'),msg=$(zone+'msg');
+  if(!bar||!t){if(!bar)clearInterval(suivi);return}
+  bar.style.width=(t.avancement*100)+'%';
+  msg.innerHTML=esc(t.message)+(t.reste_s!=null?` · encore environ ${duree(t.reste_s)}`:'');msg.className=t.etat==='erreur'?'erreur':'muted';
+  if(t.etat==='en cours'){vu=true;return}
+  clearInterval(suivi);if(vu&&fin)fin(t)};
+ tick();suivi=setInterval(tick,1000)};
+const barre=z=>`<div class="barre"><i id="${z}bar"></i></div><p id="${z}msg" class="muted"></p>`;
+
+// ——— 1. Vidéo + réglages ———
+const vVideo=()=>{const i=S.infos,T=S.terrain;
+ $('sec').innerHTML=`<h2>La vidéo montée</h2>
+ <p>Choisis la vidéo que tu as montée : caméra 1 en haut, caméra 2 en bas, synchronisées.</p>
+ <div class="row"><button class="primary" id="choisir">${S.video?'Changer de vidéo':'Choisir la vidéo…'}</button><span class="muted">Une fenêtre « Ouvrir » s'affiche (parfois derrière le navigateur).</span></div>
+ ${S.video?`<p><b>${esc(S.video.split(/[\\/]/).pop())}</b><br><span class="muted">${duree(i.duree)} · ${i.largeur}×${i.hauteur} · ${Math.round(i.fps)} images/s</span></p>
+ <div class="stage"><img src="/api/seance/${sid()}/image?t=${(i.duree/3).toFixed(1)}&l=1100" alt="Aperçu de la vidéo"></div>`:''}
+ <h2 style="margin-top:18px">Réglages de la séance</h2>
+ <div class="row"><label>Nom <input id="rnom" value="${esc(S.nom)}" style="width:320px"></label>
+ <label>Joueurs par équipe <select id="rn">${[4,5,6,7].map(n=>`<option ${n==S.joueurs_par_equipe?'selected':''}>${n}</option>`).join('')}</select></label></div>
+ <div class="row"><span>Terrain :</span><label>longueur <input id="rL" type="number" step="1" value="${T.longueur}" style="width:80px"> m</label>
+ <label>largeur <input id="rl" type="number" step="1" value="${T.largeur}" style="width:80px"> m</label>
+ <label>en-buts <input id="re" type="number" step="1" value="${T.en_but}" style="width:80px"> m</label></div>
+ <p class="muted">Terrain officiel en herbe : 100 × 37 m, en-buts de 18 m. Ton terrain d'entraînement habituel : 40 × 20 m, en-buts de 6 m.</p>
+ <div class="row"><button id="rok">Enregistrer les réglages</button><span id="rmsg" class="muted"></span>${S.video?'<button class="primary" id="suite">Suivant : la coupure</button>':''}</div>`;
+ $('choisir').onclick=async()=>{$('choisir').disabled=true;$('choisir').textContent='Choix en cours…';try{await api(`seance/${sid()}/choisir-video`,{})}catch(e){alert(e.message)}await recharger()};
+ $('rok').onclick=async()=>{try{await api(`seance/${sid()}/reglages`,{nom:$('rnom').value,joueurs_par_equipe:+$('rn').value,terrain:{longueur:+$('rL').value,largeur:+$('rl').value,en_but:+$('re').value}});
+  $('titre').textContent='› '+$('rnom').value;$('rmsg').textContent='Enregistré.';S=await api('seance/'+sid())}catch(e){$('rmsg').textContent=e.message}};
+ if($('suite'))$('suite').onclick=()=>aller('coupure')};
+
+// ——— 2. Coupure ———
+const vCoupure=async()=>{
+ if(!S.video){$('sec').innerHTML='<p>Choisis d\'abord la vidéo.</p>';return}
+ const i=S.infos;let c=S.coupure;
+ $('sec').innerHTML=`<h2>La ligne entre les deux vues</h2>
+ <p>Fais glisser la ligne jaune exactement sur le raccord entre la caméra du haut et celle du bas. Les flèches ↑ ↓ du clavier l'ajustent finement.</p>
+ <div class="stage" id="st"><img id="im" src="/api/seance/${sid()}/image?t=${(i.duree/2).toFixed(1)}&l=1100" alt="Image de la vidéo"><div class="ligne" id="li"><span id="lv"></span></div></div>
+ <div class="row"><button class="primary" id="ok">Valider la ligne</button><span id="msg" class="muted"></span></div>`;
+ const place=()=>{$('li').style.top=(c*100)+'%';$('lv').textContent=`ligne ${Math.round(c*i.hauteur)}`};
+ if(c==null){$('msg').textContent='Recherche du raccord…';try{c=(await api(`seance/${sid()}/coupure`)).proposition;$('msg').textContent='Ligne proposée automatiquement : vérifie-la.'}catch(e){c=.5}}
+ place();
+ const st=$('st');let drag=false;
+ const bouge=e=>{const r=st.getBoundingClientRect();c=Math.max(.05,Math.min(.95,(e.clientY-r.top)/r.height));place()};
+ st.addEventListener('pointerdown',e=>{drag=true;st.setPointerCapture(e.pointerId);bouge(e)});
+ st.addEventListener('pointermove',e=>{if(drag)bouge(e)});
+ st.addEventListener('pointerup',()=>drag=false);
+ document.onkeydown=e=>{if(e.key==='ArrowUp'){c-=1/i.hauteur;place();e.preventDefault()}if(e.key==='ArrowDown'){c+=1/i.hauteur;place();e.preventDefault()}};
+ $('ok').onclick=async()=>{await api(`seance/${sid()}/coupure`,{coupure:c});aller('calage')}};
+
+// ——— 3. Calage, pas à pas ———
+// Une consigne à la fois : tracer une ligne (ou « pas visible »), puis 2 coins, puis le calcul et la vérification.
+let CL=null,calCam='cam1',calT=null,calK={cam1:null,cam2:null},calV=0,annul=[];
+const LIGNES_ORDRE=T=>[
+ {axe:'Y',val:0,titre:'la ligne de touche côté caméras',aide:'la longue ligne de côté la plus proche des caméras'},
+ {axe:'Y',val:T.largeur,titre:'la ligne de touche côté opposé',aide:'la longue ligne de côté, en face, au fond de l\'image'},
+ {axe:'X',val:T.en_but,titre:'le début de la zone de gauche',aide:'la ligne de zone de gauche (gauche et droite vus depuis les caméras)'},
+ {axe:'X',val:0,titre:'le fond de la zone de gauche',aide:'la ligne de fond, tout au bout à gauche'},
+ {axe:'X',val:T.longueur/2,titre:'la ligne du milieu',aide:'seulement si elle est marquée sur le terrain'},
+ {axe:'X',val:T.longueur-T.en_but,titre:'le début de la zone de droite',aide:'la ligne de zone de droite'},
+ {axe:'X',val:T.longueur,titre:'le fond de la zone de droite',aide:'la ligne de fond, tout au bout à droite'}];
+const vCalage=async()=>{
+ if(!S.etapes.coupure){$('sec').innerHTML='<p>Il faut d\'abord la vidéo et la ligne de coupure.</p>';return}
+ const C=await api(`seance/${sid()}/calage`),R=C.reperes,i=S.infos,cpx=Math.round(S.coupure*i.hauteur),T=S.terrain,LO=LIGNES_ORDRE(T);
+ const nomL=l=>(R.lignes.find(x=>x.axe===l.axe&&x.val===l.val)||{}).nom||l.titre;
+ if(!CL)CL={cam1:null,cam2:null};
+ for(const c of ['cam1','cam2'])if(!CL[c]){const k=C[c]&&C[c].clics;
+  CL[c]={points:k?k.points.filter(p=>!p.auto).map(p=>({...p,nom:p.nom||(R.points.find(q=>q.X===p.X&&q.Y===p.Y)||{}).nom})):[],
+   lignes:LO.map(l=>{const o=k&&k.lignes.find(x=>x.axe===l.axe&&x.val===l.val);return {...l,nom:nomL(l),vu:o?true:null,traits:o?(o.traits||(o.pts.length?[o.pts]:[])):[]}}),modifie:false};
+  if(calK[c]==null)calK[c]=C[c]?'fin':0}
+ if(calT==null)calT=Math.round(i.duree/2);
+ const hv=calCam==='cam1'?cpx:i.hauteur-cpx,K=CL[calCam],res=C[calCam];
+ // les coins à demander : là où une ligne en travers tracée croise une touche tracée, les plus écartés d'abord
+ const coins=()=>{const LX=K.lignes.filter(l=>l.axe==='X'&&l.traits.length).sort((a,b)=>a.val-b.val),LY=K.lignes.filter(l=>l.axe==='Y'&&l.traits.length).sort((a,b)=>b.val-a.val);
+  const out=[];for(const ly of LY){if(LX.length)out.push([LX[0],ly]);if(LX.length>1)out.push([LX[LX.length-1],ly]);LX.slice(1,-1).forEach(lx=>out.push([lx,ly]))}
+  return out.map(([lx,ly])=>({X:lx.val,Y:ly.val,lx,ly,nom:(R.points.find(q=>q.X===lx.val&&q.Y===ly.val)||{nom:`${lx.val} m × ${ly.val} m`}).nom}))};
+ const CO=coins(),nL=LO.length;
+ let k=calK[calCam];
+ const nbP=()=>K.points.length,fait=p=>K.points.findIndex(q=>q.X===p.X&&q.Y===p.Y);
+ // étape courante
+ let et;
+ if(k==='fin')et={t:'fin'};
+ else if(k<nL)et={t:'l',l:K.lignes[k]};
+ else if(k-nL<CO.length&&nbP()<2)et={t:'p',c:CO[k-nL]};
+ else{calK[calCam]=k='calc';et={t:'calc'}}
+ if(k==='calc')et={t:'calc'};
+ const total=nL+2,num=et.t==='l'?k+1:et.t==='p'?nL+Math.min(2,nbP()+1):total;
+ const avance=()=>{calK[calCam]=typeof k==='number'?k+1:k;vCalage()};
+ const recule=()=>{calK[calCam]=(k==='fin'||k==='calc')?nL-1:Math.max(0,k-1);vCalage()};
+ const grille=et.t==='fin'&&res;
+ const url=l=>`/api/seance/${sid()}/vue?cam=${calCam}&t=${calT}&l=${l}`+(grille?`&grille=1&v=${calV}`:'');
+ const rq=res&&res.rapport;
+ let consigne,boutons;
+ if(et.t==='l'){consigne=`<small>Étape ${num} sur ${total}</small>Trace ${esc(et.l.titre)}<em>${esc(et.l.aide)}. Clique son début puis sa fin (et un point au milieu si elle est courbée), ou dessine-la en maintenant le clic.</em>`;
+  boutons=`<button class="primary" id="ok" ${et.l.traits.length?'':'disabled'}>C'est fait, suivant</button><button id="nv">Pas visible</button><button id="re" ${et.l.traits.length?'':'disabled'}>Recommencer cette ligne</button>`}
+ else if(et.t==='p'){consigne=`<small>Étape ${num} sur ${total}</small>Clique le coin où ${esc(et.c.lx.titre)} rejoint ${esc(et.c.ly.titre)}<em>Vise bien avec la loupe : ce coin rend le calage deux fois plus précis.</em>`;
+  boutons=`<button id="nv">Pas visible</button>`}
+ else if(et.t==='calc'){consigne=`<small>Étape ${total} sur ${total}</small>Calcul du calage…<em>Quelques dizaines de secondes.</em>`;boutons=''}
+ else{const q=res?res.qualite:'',h=rq&&rq.camera?rq.camera.hauteur:null;
+  consigne=`<small>Vérification</small>Le quadrillage jaune tombe-t-il sur les lignes du terrain ?<em>Calage <span class="${q}">${q||'—'}</span>${rq&&rq.incertitude_m!=null?`, précision estimée ± ${Math.max(.1,rq.incertitude_m).toFixed(1).replace('.',',')} m`:''}${h!=null?`, caméra à ${String(h).replace('.',',')} m de haut`:''}.
+   ${q==='incertain'||q==='mauvais'?' Il manque sans doute un coin ou une ligne : clique « Revoir les lignes ».':''}</em>`;
+  boutons=`<button class="primary" id="bon">${calCam==='cam1'?'C\'est bon, caméra 2':'C\'est bon, suivant'}</button><button id="rev">Revoir les lignes</button>`}
+ $('sec').innerHTML=`<h2>Calage — ${calCam==='cam1'?'caméra 1 (vue du haut)':'caméra 2 (vue du bas)'}</h2>
+ <div class="consigne grande">${consigne}</div>
+ <div class="cal1"><div class="stage" id="st"><img id="im" src="${url(1600)}" alt="Vue de la caméra" draggable="false"><svg id="sv" viewBox="0 0 ${i.largeur} ${hv}" preserveAspectRatio="none"></svg></div></div>
+ <div class="row">${boutons}${et.t!=='calc'?'<button id="an">Annuler le dernier clic</button><button id="ret">Retour</button>':''}</div>
+ ${barre('c')}
+ <details class="muted"><summary>Réglages</summary><div class="row">
+  <button id="c1">Caméra 1</button><button id="c2">Caméra 2</button>
+  <span>Image à</span><button id="tm" title="5 s plus tôt">◀</button><b>${hms(calT)} s</b><button id="tp" title="5 s plus tard">▶</button><span>(si un joueur cache une ligne)</span>
+  <label>Hauteur des caméras (environ) <input id="hc" type="number" step="0.1" value="${C.hauteur_cam}" style="width:80px"> m</label></div></details>
+ <div class="loupe" id="lp"></div>`;
+ const im=$('im'),st=$('st'),lp=$('lp'),sv=$('sv'),ep=i.largeur/400;
+ const poly=(tr,c,w)=>tr.length>1?`<polyline points="${tr.map(q=>q.join(',')).join(' ')}" fill="none" stroke="#000" stroke-width="${w*2.2}" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/><polyline points="${tr.map(q=>q.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`:`<circle cx="${tr[0][0]}" cy="${tr[0][1]}" r="${w*1.6}" fill="${c}" stroke="#000" stroke-width="${w/2}"/>`;
+ const dessinSv=enCours=>{if(grille){sv.innerHTML='';return}let s='';
+  K.lignes.forEach(l=>{const on=et.t==='l'&&et.l===l;l.traits.forEach(tr=>s+=poly(tr,on?'#ffd400':'#4fc3ff',on?ep*1.3:ep*.8))});
+  if(enCours)s+=poly(enCours,'#ffd400',ep*1.3);
+  K.points.forEach(p=>{s+=`<circle cx="${p.u}" cy="${p.v}" r="${ep*2.4}" fill="#ffd400" stroke="#000" stroke-width="${ep*.8}"/>`});
+  sv.innerHTML=s};
+ dessinSv();
+ // boutons
+ const on=(id,f)=>{if($(id))$(id).onclick=f};
+ on('ok',avance);on('ret',recule);
+ on('nv',()=>{if(et.t==='l'){et.l.traits=[];et.l.clic=null;K.modifie=true;avance()}else{calK[calCam]=k+1;vCalage()}});
+ on('re',()=>{et.l.traits=[];et.l.clic=null;K.modifie=true;vCalage()});
+ on('an',()=>{const f=annul.pop();if(f){f();K.modifie=true;vCalage()}});
+ on('rev',()=>{calK[calCam]=0;vCalage()});
+ on('bon',()=>{if(calCam==='cam1'){calCam='cam2';vCalage()}else aller('detection')});
+ on('c1',()=>{calCam='cam1';vCalage()});on('c2',()=>{calCam='cam2';vCalage()});
+ on('tm',()=>{calT=Math.max(0,calT-5);vCalage()});on('tp',()=>{calT=Math.min(Math.floor(i.duree),calT+5);vCalage()});
+ if($('hc'))$('hc').onchange=()=>{K.modifie=true};
+ // loupe
+ let gros=null;
+ const loupe=e=>{const r=im.getBoundingClientRect();if(!gros){gros=url(Math.min(3840,i.largeur));lp.style.backgroundImage=`url("${gros}")`}
+  const Z=3,x=e.clientX-r.left,y=e.clientY-r.top;let top=e.clientY-214;if(top<8)top=Math.min(innerHeight-198,e.clientY+24);let left=e.clientX+30;if(left+190>innerWidth-8)left=e.clientX-220;lp.style.display='block';lp.style.left=left+'px';lp.style.top=top+'px';
+  lp.style.backgroundSize=`${r.width*Z}px ${r.height*Z}px`;lp.style.backgroundPosition=`${-(x*Z-95)}px ${-(y*Z-95)}px`};
+ const uv=e=>{const r=im.getBoundingClientRect();return [Math.round((e.clientX-r.left)/r.width*i.largeur),Math.round((e.clientY-r.top)/r.height*hv)]};
+ let trait=null,dernier=null;
+ const actif=et.t==='l'||et.t==='p';
+ st.style.cursor=actif?'crosshair':'default';
+ st.addEventListener('pointerdown',e=>{if(!actif)return;e.preventDefault();st.setPointerCapture(e.pointerId);trait=[uv(e)];dernier=[e.clientX,e.clientY]});
+ st.addEventListener('pointermove',e=>{if(actif)loupe(e);if(!trait)return;
+  if(et.t==='l'&&Math.hypot(e.clientX-dernier[0],e.clientY-dernier[1])>=6){trait.push(uv(e));dernier=[e.clientX,e.clientY];dessinSv(trait)}});
+ st.addEventListener('pointerup',()=>{if(!trait)return;const tr=trait;trait=null;K.modifie=true;
+  if(et.t==='l'){const l=et.l;
+   if(tr.length===1&&l.clic!=null&&l.traits[l.clic]){const t=l.traits[l.clic];t.push(tr[0]);annul.push(()=>t.pop())}
+   else{l.traits.push(tr);l.clic=tr.length===1?l.traits.length-1:null;annul.push(()=>{l.traits.pop();l.clic=null})}
+   vCalage();return}
+  const [u,v]=tr[tr.length-1],c=et.c,j=fait(c);const p={X:c.X,Y:c.Y,nom:c.nom,u,v};
+  if(j>=0)K.points[j]=p;else K.points.push(p);annul.push(()=>{const m=fait(c);if(m>=0)K.points.splice(m,1)});
+  calK[calCam]=k+1;vCalage()});
+ st.addEventListener('pointerleave',()=>{if(!trait)lp.style.display='none'});
+ // calcul automatique à la dernière étape
+ if(et.t==='calc'){
+  const lignes=K.lignes.filter(l=>l.traits.length).map(l=>({axe:l.axe,val:l.val,nom:l.nom,traits:l.traits,pts:l.traits.flat()}));
+  const fin=async t=>{if(t.etat==='fini'){calV++;K.modifie=false;calK[calCam]='fin';S=await api('seance/'+sid());dessiner()}};
+  if(!K.modifie&&res){calK[calCam]='fin';vCalage();return}
+  try{await api(`seance/${sid()}/calage/${calCam}`,{points:K.points,lignes,hauteur_cam:+($('hc')?$('hc').value:C.hauteur_cam)});veille('calage_'+calCam,'c',fin)}
+  catch(e){$('cmsg').textContent=e.message;$('cmsg').className='erreur';$('sec').querySelector('.row').innerHTML='<button id="ret2">Revoir les lignes</button>';$('ret2').onclick=()=>{calK[calCam]=0;vCalage()}}}
+};
+
+// ——— 4. Détection ———
+const vDetection=()=>{
+ if(!S.etapes.coupure){$('sec').innerHTML='<p>Il faut d\'abord la vidéo et la ligne de coupure.</p>';return}
+ $('sec').innerHTML=`<h2>Détection des joueurs</h2>
+ <p>Le logiciel repère toutes les personnes, 10 fois par seconde, sur les deux vues. C'est l'étape la plus longue : tu peux faire autre chose pendant ce temps.</p>
+ <p class="muted" id="mat">Matériel : …</p>
+ <div class="row"><button class="primary" id="go">${S.etapes.detection?'Relancer la détection':'Lancer la détection'}</button><button id="essai">Essai sur 30 secondes</button><button id="stop">Arrêter</button></div>
+ ${barre('d')}${S.etapes.detection?'<div class="row"><button class="primary" id="suite">Suivant : les points</button></div>':''}`;
+ api(`seance/${sid()}/materiel`).then(d=>$('mat').textContent='Calcul sur : '+d.appareil).catch(()=>{});
+ const lance=async corps=>{try{await api(`seance/${sid()}/detection`,corps)}catch(e){$('dmsg').textContent=e.message}veille('detection','d',()=>recharger())};
+ $('go').onclick=()=>lance({});$('essai').onclick=()=>lance({fin:30});
+ $('stop').onclick=()=>api(`seance/${sid()}/arreter`,{tache:'detection'});
+ if($('suite'))$('suite').onclick=()=>aller('points');
+ veille('detection','d',()=>recharger())};
+
+// ——— 5. Points ———
+const vPoints=async()=>{
+ if(!S.etapes.calage||!S.etapes.detection){$('sec').innerHTML='<p>Il faut d\'abord le calage des deux caméras et la détection.</p>';return}
+ let P=(await api(`seance/${sid()}/points`)).points;
+ const dessinePts=()=>{$('liste').innerHTML=(P||[]).map((p,j)=>`<div class="pt"><b>Point ${j+1}</b><img loading="lazy" src="/api/seance/${sid()}/image?t=${p.debut}&l=400" alt="Début du point ${j+1}">
+  <label>début <input data-d="${j}" value="${hms(p.debut)}"></label><label>fin <input data-f="${j}" value="${hms(p.fin)}"></label><span class="muted">${duree(p.fin-p.debut)}</span><button data-x="${j}">Supprimer</button></div>`).join('')||'<p class="muted">Aucun point pour l\'instant.</p>';
+  $('liste').querySelectorAll('[data-d]').forEach(e=>e.onchange=()=>{P[+e.dataset.d].debut=sec(e.value);dessinePts()});
+  $('liste').querySelectorAll('[data-f]').forEach(e=>e.onchange=()=>{P[+e.dataset.f].fin=sec(e.value);dessinePts()});
+  $('liste').querySelectorAll('[data-x]').forEach(e=>e.onclick=()=>{P.splice(+e.dataset.x,1);dessinePts()})};
+ $('sec').innerHTML=`<h2>Les points</h2>
+ <p>Un point commence quand les deux équipes sont alignées sur leur ligne de fond (le tir d'engagement) et finit avec le point marqué. Le logiciel les cherche tout seul ; corrige les heures si besoin (format minutes:secondes, ex. 12:05.5).</p>
+ <div class="row"><button id="prop">Trouver les points automatiquement</button><button id="aj">Ajouter un point</button></div>${barre('p')}
+ <div class="pts" id="liste"></div>
+ <div class="row"><button class="primary" id="ok">Enregistrer les points</button><span id="omsg" class="muted"></span></div>`;
+ dessinePts();
+ $('prop').onclick=async()=>{await api(`seance/${sid()}/points/proposer`,{});veille('points','p',t=>{if(t.etat==='fini'){P=t.resultat;dessinePts();$('omsg').textContent='Vérifie puis enregistre.'}})};
+ $('aj').onclick=()=>{const d=P&&P.length?P[P.length-1].fin+5:0;(P=P||[]).push({debut:d,fin:Math.min(S.infos.duree,d+60)});dessinePts()};
+ $('ok').onclick=async()=>{try{P=await api(`seance/${sid()}/points`,{points:P||[]});aller('suivi')}catch(e){$('omsg').textContent=e.message;$('omsg').className='erreur'}}};
+
+// ——— 6. Qui est qui ———
+const vSuivi=async()=>{
+ const P=(await api(`seance/${sid()}/points`)).points;
+ if(!P||!P.length){$('sec').innerHTML='<p>Il faut d\'abord enregistrer les points.</p>';return}
+ const E=await Promise.all(P.map((_,k)=>api(`seance/${sid()}/point/${k}/etat`)));
+ $('sec').innerHTML=`<h2>Qui est qui</h2>
+ <p>Pour chaque point : le logiciel suit les joueurs (quelques secondes), puis tu ouvres l'écran « Qui est qui » pour donner les noms et corriger les erreurs. Tes corrections sont gardées si tu recalcules.</p>
+ <div class="pts">${P.map((p,k)=>`<div class="pt"><b>Point ${k+1}</b><span class="muted">${hms(p.debut)} → ${hms(p.fin)}</span>
+  <button data-s="${k}" class="${E[k]['suivi.json']?'':'primary'}">${E[k]['suivi.json']?'Recalculer le suivi':'Calculer le suivi'}</button>
+  ${E[k]['suivi.json']?`<button class="primary" data-q="${k}">Ouvrir Qui est qui</button>`:''}<span style="flex-basis:100%"></span><div style="flex:1">${barre('s'+k)}</div></div>`).join('')}</div>
+ <div class="row"><button id="tous">Calculer le suivi de tous les points</button></div>`;
+ const calc=k=>new Promise(async ok=>{await api(`seance/${sid()}/point/${k}/suivi`,{});veille('suivi_'+k,'s'+k,ok)});
+ $('sec').querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{b.disabled=true;await calc(+b.dataset.s);recharger()});
+ $('sec').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>window.open(`/quiestqui.html?seance=${sid()}&point=${b.dataset.q}`,'_blank'));
+ $('tous').onclick=async()=>{$('tous').disabled=true;for(let k=0;k<P.length;k++)await calc(k);recharger()}};
+
+// ——— 7. Exports ———
+const vExports=async()=>{
+ const P=(await api(`seance/${sid()}/points`)).points;
+ if(!P||!P.length){$('sec').innerHTML='<p>Il faut d\'abord les points et le suivi.</p>';return}
+ const E=await Promise.all(P.map((_,k)=>api(`seance/${sid()}/point/${k}/etat`)));
+ const ok=v=>v?' ✓':'';
+ $('sec').innerHTML=`<h2>Exports</h2>
+ <ul class="muted" style="margin:4px 0 10px"><li><b>Vidéo du plan</b> : le terrain vu de dessus, les joueurs et leur trace (vert = trot, rouge = sprint).</li>
+ <li><b>Vidéo présentation</b> : les deux caméras en haut, le plan en grand en bas.</li>
+ <li><b>Données</b> : un tableau (Excel) avec la position et la vitesse de chaque joueur, 10 fois par seconde.</li></ul>
+ <div class="pts">${P.map((p,k)=>E[k]['suivi.json']?`<div class="pt"><b>Point ${k+1}</b>
+  <button data-x="plan" data-k="${k}">Vidéo du plan${ok(E[k]['plan.mp4'])}</button><button data-x="presentation" data-k="${k}">Vidéo présentation${ok(E[k]['presentation.mp4'])}</button>
+  <button data-x="donnees" data-k="${k}">Données${ok(E[k]['positions.csv'])}</button><button data-o="${k}">Ouvrir le dossier</button>
+  <span style="flex-basis:100%"></span><div style="flex:1">${barre('e'+k)}</div></div>`:`<div class="pt"><b>Point ${k+1}</b><span class="muted">suivi pas encore calculé</span></div>`).join('')}</div>`;
+ const dos=k=>'point_'+String(k+1).padStart(2,'0');
+ $('sec').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>api(`seance/${sid()}/ouvrir`,{chemin:dos(+b.dataset.o)}));
+ $('sec').querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{const k=+b.dataset.k,x=b.dataset.x;b.disabled=true;
+  try{const r=await api(`seance/${sid()}/point/${k}/export`,{type:x});
+   if(x==='donnees'){$('e'+k+'msg').textContent='Données enregistrées dans le dossier du point.';b.disabled=false;b.textContent='Données ✓';return}
+   veille(`export_${x}_${k}`,'e'+k,()=>vExports())}catch(e){$('e'+k+'msg').textContent=e.message;$('e'+k+'msg').className='erreur';b.disabled=false}})};
+
+$('home').onclick=accueil;
+accueil().catch(e=>{$('main').innerHTML=`<p class="erreur">${esc(e.message)}</p>`});
+}
+</script>
+</body>
+</html>

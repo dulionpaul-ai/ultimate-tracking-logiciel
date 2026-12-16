@@ -1,0 +1,4 @@
+Nouveautés (la plus récente en haut ; une ligne « version : ce qui change »)
+0.5.0 : mise à jour en un clic depuis l'accueil du logiciel (plus besoin de télécharger ni d'installer)
+0.4.3 : Qui est qui : le recalcul automatique du suivi s'affiche en grand (jaune pendant, vert quand c'est fini)
+0.4.2 : loupe toujours dans l'écran, nette, zoom à la molette

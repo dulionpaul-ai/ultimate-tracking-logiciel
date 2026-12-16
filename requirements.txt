@@ -1,0 +1,6 @@
+numpy
+scipy
+opencv-python
+ultralytics
+imageio-ffmpeg
+pillow
