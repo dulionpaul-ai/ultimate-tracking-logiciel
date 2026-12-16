@@ -90,12 +90,16 @@ def installer(tache):
     tache.progres(0.9, "Remplacement du programme…")
     ancien = PROGRAMME / "_ultitrack_ancien"
     shutil.rmtree(ancien, ignore_errors=True)
-    ICI.rename(ancien)
     try:
-        neuf.rename(ICI)
-    except Exception:
-        ancien.rename(ICI)                      # on remet l'ancienne version
-        raise
+        ICI.rename(ancien)
+    except OSError:                             # Windows refuse parfois de renommer un dossier utilisé :
+        shutil.copytree(neuf, ICI, dirs_exist_ok=True)   # on écrase alors les fichiers un par un
+    else:
+        try:
+            neuf.rename(ICI)
+        except Exception:
+            ancien.rename(ICI)                  # on remet l'ancienne version
+            raise
     if req_neuf.exists():
         shutil.copyfile(req_neuf, PROGRAMME / "requirements.txt")
     shutil.rmtree(tmp, ignore_errors=True)

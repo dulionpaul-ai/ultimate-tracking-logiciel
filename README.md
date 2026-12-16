@@ -37,3 +37,10 @@ Tout est rangé dans `Documents\Ultimate tracking\<séance>\point_01`, `point_02
 - Les sauts ne comptent pas comme des déplacements : les trajectoires sont lissées
   (un joueur qui saute reste sur place sur le plan).
 - Une personne immobile pendant tout le point (public, coach) n'est pas prise pour un joueur.
+
+## Mises à jour
+
+Le logiciel se met à jour tout seul : sur l'accueil, un bandeau jaune
+« Nouvelle version disponible » → « Mettre à jour ». Il télécharge le
+programme depuis le dépôt public `dulionpaul-ai/ultimate-tracking-logiciel`
+(code seulement, aucune vidéo ni donnée de match) et redémarre.

@@ -10,7 +10,9 @@ ULTIMATE TRACKING - INSTALLATION
 3. Ensuite : icône « Ultimate tracking » sur le bureau.
 
 Tes séances sont rangées dans Documents\Ultimate tracking.
-Pour une nouvelle version : refaire 1 et 2 avec le nouveau ZIP
-(tes séances ne sont pas touchées, et c'est beaucoup plus rapide).
+Nouvelles versions : rien à télécharger. Quand il y en a une, un bandeau
+jaune « Nouvelle version disponible » apparaît sur l'accueil du logiciel :
+clic sur « Mettre à jour », il s'installe et redémarre tout seul
+(tes séances ne sont pas touchées).
 
 Le dossier extrait peut être supprimé une fois l'installation terminée.
