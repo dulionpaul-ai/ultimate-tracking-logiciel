@@ -94,13 +94,22 @@ def importer(sid, chemin):
     duree = video.infos(s["video"])["duree"]
     m = choisir_match(d, duree)
     from . import points
-    cherche = None
+    cherche, diag = None, None
     if plage_detectee(sid):
         try:
             B = points.bords_par_instant(sid)
             cherche = lambda t0, fen: points.pull_proche(B, t0, fen)
-        except Exception:
-            cherche = None
+            if B:
+                v = [B[t][0] for t in B if B[t][1] >= 4]
+                diag = (f"repérage du pull : {len(B)} instants, {len(v)} avec au moins 4 personnes sur le terrain, "
+                        f"part près des en-buts {min(v):.0%} à {max(v):.0%}" if v else
+                        f"repérage du pull : {len(B)} instants mais jamais 4 personnes sur le terrain (calage ?)")
+            else:
+                diag = "repérage du pull : personne sur le terrain (calage ?)"
+        except Exception as e:
+            diag = f"repérage du pull impossible : {e}"
+    else:
+        diag = "repérage du pull : détection pas encore faite"
     pts = points_du_match(m, duree, cherche)
     if not pts:
         raise ValueError("Les points de ce match tombent après la fin de la vidéo : est-ce bien la même vidéo ?")
@@ -120,7 +129,7 @@ def importer(sid, chemin):
     noms = sorted({n for p in pts for n in p["disciq"]["joueurs"]})
     return {"match": f"{m.get('teamUs') or 'Nous'} – {m.get('teamThem', '')} ({m.get('date', '')})",
             "points": len(pts), "hors_analyse": hors, "plage": plage,
-            "pulls_trouves": sum(p["disciq"]["pull_trouve"] for p in pts), "joueurs": noms,
+            "pulls_trouves": sum(p["disciq"]["pull_trouve"] for p in pts), "diagnostic": diag, "joueurs": noms,
             "score": f"{m.get('scoreUs', '?')}–{m.get('scoreThem', '?')}"}
 
 
