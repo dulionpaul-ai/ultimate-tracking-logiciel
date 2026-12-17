@@ -127,18 +127,22 @@ def chaine(G, t0, x, y, sens, poscams, T, tmin, tmax, duree=CHAINE):
 def prolonger(FORCE, G, poscams, T, times):
     """Chaque correction de l'utilisateur est étendue avant et après : la même personne, suivie sans doute
     possible, porte le même nom (ou « personne »). Les corrections faites à la main restent prioritaires."""
+    plages = []                                             # pour l'écran : jusqu'où vaut chaque correction
     if not times:
-        return FORCE
+        return FORCE, plages
     out = {t: list(L) for t, L in FORCE.items()}
     for t0, L in sorted(FORCE.items()):
         for c in L:
+            de = a = t0
             for sens in (1, -1):
                 for t, x, y in chaine(G, t0, c["gx"], c["gy"], sens, poscams, T, times[0], times[-1]):
                     E = out.setdefault(t, [])
                     if any(e["joueur"] == c["joueur"] or np.hypot(e["gx"] - x, e["gy"] - y) < 1.2 for e in E):
                         break                               # une autre correction prend le relais
                     E.append({"joueur": c["joueur"], "gx": x, "gy": y, "chaine": True})
-    return out
+                    de, a = min(de, t), max(a, t)
+            plages.append({"joueur": c["joueur"], "t": t0, "de": de, "a": a})
+    return out, plages
 
 
 def suivre(tache, sid, k):
@@ -154,7 +158,8 @@ def suivre(tache, sid, k):
     times = [t for t in sorted(G) if pt["debut"] - 1e-6 <= t <= pt["fin"] + 1e-6]
     if not times:
         raise ValueError("Pas de détection dans ce point : la détection a-t-elle tourné sur ce passage ?")
-    FORCE = prolonger(forces(sid, k, cams), G, poscams, T, times)
+    FORCE, plages = prolonger(forces(sid, k, cams), G, poscams, T, times)
+    (dossier_point(sid, k) / "propagation.json").write_text(json.dumps(plages), encoding="utf-8")
     ME = equipes.apprendre(sid, G, poscams, T)
 
     def p_clair(o):

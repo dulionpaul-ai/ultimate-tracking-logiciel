@@ -36,6 +36,9 @@ button{cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
 .primary{background:var(--grass);color:#fff;border-color:var(--grass)}
 #scrub{flex:1;height:40px;accent-color:var(--grass)}
+#frise{position:relative;align-self:stretch;width:100%;flex:none;height:14px;margin:2px 0 6px;border-radius:7px;background:#dfe7e2;cursor:pointer;overflow:hidden}
+#frise b{position:absolute;top:0;bottom:0;background:#ffd400;border-left:1px solid #b89a00;border-right:1px solid #b89a00}
+#frise b.c{background:#e0a800}#fcur{position:absolute;top:-2px;bottom:-2px;width:3px;background:#10231a;z-index:2}
 #time{font:700 22px "Segoe UI",system-ui,sans-serif;min-width:64px;text-align:right}
 aside{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto}
 .box{background:var(--pane);border:1px solid var(--rule);border-radius:8px;padding:8px 10px}
@@ -77,7 +80,7 @@ h2{font:700 18px "Segoe UI",system-ui,sans-serif;margin:0 0 6px}
 <li>🔍 en haut à droite de l'image : loupe (touche L, molette = zoom).</li>
 <li>Clic sur la pastille d'un joueur : changer son équipe.</li>
 <li>Clavier : flèches = image par image, espace = lecture, 1 à 9 et 0 (pour 10) = numéro, Échap = désélectionner.</li>
-<li>Une correction vaut pour toute la suite du point : avance dans l'ordre et corrige à la première image fausse.</li></ul></div>
+<li>Une correction vaut aussi avant et après (jusqu'à 10 s, ou jusqu'au premier croisement) : la frise jaune sous l'image montre les moments réparés.</li></ul></div>
 <span id="prog"></span><button type="button" id="recalc" title="Relance le suivi en tenant compte de tes corrections">Recalculer le suivi</button><span id="rmsg"></span></header>
 <main>
 <section class="left">
@@ -91,7 +94,8 @@ h2{font:700 18px "Segoe UI",system-ui,sans-serif;margin:0 0 6px}
 <input type="range" id="scrub" min="0" max="0" step="1" value="0" aria-label="Temps">
 <span id="time">0,0 s</span>
 </div>
-<div class="legend"><span><i style="border-color:#fff;background:#000"></i>maillot clair</span><span><i style="border-color:var(--F)"></i>maillot foncé</span><span><i style="border-color:var(--warn)"></i>personne non suivie</span><span><i style="border-color:var(--sel);border-style:dashed"></i>corrigé ou placé par toi</span><span>Numéro rouge = position devinée</span></div>
+<div id="frise" title="En jaune : les moments réparés par tes corrections (clic : aller à ce moment)"><i id="fcur"></i></div>
+<div class="legend"><span><i style="border-color:#fff;background:#000"></i>maillot clair</span><span><i style="border-color:var(--F)"></i>maillot foncé</span><span><i style="border-color:var(--warn)"></i>personne non suivie</span><span><i style="border-color:var(--sel);border-style:dashed"></i>corrigé par toi, ou déduit de ta correction</span><span><i style="background:#ffd400;border-color:#ffd400"></i>sur la frise : moments réparés</span><span>Numéro rouge = position devinée</span></div>
 </section>
 <aside>
 <div id="warn"></div>
@@ -120,6 +124,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('#aide,#baide'))$('ai
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const Q=new URLSearchParams(location.search),SID=encodeURIComponent(Q.get('seance')||''),PT=+(Q.get('point')||0);
 let show='all';try{show=localStorage.getItem('qq10show')||'all'}catch(e){}
+let PROPA=[];             // jusqu'où vaut chaque correction (calculé par le suivi)
 let DQ=null,PROP0=null,D=null,k=0,sel=null,selP=0,playing=false,timer=null,pendingName='';
 const API=`/api/seance/${SID}/point/${PT}/`;
 let names={},teamOv={},corr={},pts={},teams={C:'Maillots clairs',F:'Maillots foncés'};
@@ -164,8 +169,19 @@ const put=async(chemin,valeur)=>{try{const r=await fetch(API+'saisie',{method:'P
 const urlIm=i=>`/api/seance/${SID}/image?t=${D.frames[i].t}&l=1280`;
 const pre=[];
 const col=n=>n>0?(teamOf(n)==='C'?'#ffffff':'#3a3f4a'):'#e0322b';
+const fmtT=t=>t.toFixed(1).replace('.',',')+' s';
+const dansPlage=(p,t)=>p>0&&PROPA.some(q=>q.joueur===p&&t>=q.de-1e-6&&t<=q.a+1e-6);
+const frise=()=>{const F=$('frise');if(!D||!F)return;const t0=D.frames[0].t,t1=D.frames[N()-1].t,L=Math.max(1e-6,t1-t0),p=selPlayer();
+ const Q=PROPA.filter(q=>q.joueur>0&&(!(p>0)||q.joueur===p));
+ F.innerHTML=Q.map(q=>`<b class="${p>0?'c':''}" style="left:${100*(q.de-t0)/L}%;width:${Math.max(.4,100*(q.a-q.de)/L)}%" title="${esc(pname(q.joueur))} : ${fmtT(q.de)} → ${fmtT(q.a)}"></b>`).join('')+`<i id="fcur" style="left:${100*(D.frames[k].t-t0)/L}%"></i>`};
+// après un recalcul : jusqu'où vaut la dernière correction
+const msgPlage=()=>{const L=[...Object.values(corr),...Object.values(pts)].filter(c=>c.joueur&&c.at).sort((x,y)=>String(y.at).localeCompare(String(x.at)));
+ if(!L.length)return'';const c=L[0],q=PROPA.find(q=>q.joueur===c.joueur&&Math.abs(q.t-c.t)<0.06);if(!q)return'';
+ const d=(q.a-q.de);return ` · ${c.joueur>0?esc(pname(c.joueur))+' : corrigé':'Personne : retiré'} de ${fmtT(q.de)} à ${fmtT(q.a)}`+(d<0.5?' (juste à cet instant : croisement tout près)':` (${Math.round(d)} s)`)};
+$('frise').addEventListener('click',e=>{if(!D)return;const r=$('frise').getBoundingClientRect(),t0=D.frames[0].t,t1=D.frames[N()-1].t,t=t0+(e.clientX-r.left)/r.width*(t1-t0);
+ let j=0;for(let i=0;i<N();i++)if(Math.abs(D.frames[i].t-t)<Math.abs(D.frames[j].t-t))j=i;k=j;all()});
 const draw=()=>{
- if(!D)return;const f=D.frames[k],{a,fixed,P}=eff();
+ if(!D)return;const f=D.frames[k],{a,fixed,P}=eff();frise();
  $('time').textContent=f.t.toFixed(1).replace('.',',')+' s';$('scrub').value=k;
  const src=urlIm(k),neuf=$('im').getAttribute('src')!==src;if(neuf)$('im').src=src;
  for(let j=k+1;j<Math.min(N(),k+6);j++){const u=urlIm(j);if(!pre.includes(u)){const im=new Image();im.src=u;pre.push(u);if(pre.length>40)pre.shift()}}
@@ -173,7 +189,7 @@ const draw=()=>{
  f.b.forEach((b,i)=>{const[x1,y1,x2,y2]=b,p=a[i],on=sel&&sel.kind==='b'&&sel.i===i;
   if(p>0&&show!=='all'&&teamOf(p)!==show&&!on)return;
   s+=`<rect data-i="${i}" x="${x1}" y="${y1}" width="${x2-x1}" height="${y2-y1}" fill="${on?'#ffd400':'#000'}" fill-opacity="${on?.25:.01}" stroke="#000" stroke-width="5" rx="2"/>`;
-  s+=`<rect x="${x1}" y="${y1}" width="${x2-x1}" height="${y2-y1}" fill="none" stroke="${on?'#ffd400':col(p)}" stroke-width="${on?3.5:2.5}" ${fixed[i]?'stroke-dasharray="6 3"':''} rx="2" style="pointer-events:none"/>`;
+  s+=`<rect x="${x1}" y="${y1}" width="${x2-x1}" height="${y2-y1}" fill="none" stroke="${on?'#ffd400':col(p)}" stroke-width="${on?3.5:2.5}" ${fixed[i]||dansPlage(p,f.t)?'stroke-dasharray="6 3"':''} rx="2" style="pointer-events:none"/>`;
   if(p>0){const ap=autoOf(p),vu=ap>0?f.p[ap-1][2]:1;s+=`<text data-i="${i}" data-edit="1" x="${x1}" y="${y1-4}" fill="${vu?'#fff':'#ff6b5e'}" stroke="#000" stroke-width="3" paint-order="stroke" font-size="13" font-weight="700" font-family="Segoe UI,Arial,sans-serif" style="cursor:text">${p} · ${esc(pname(p))}</text>`}
  });
  const PP=P.slice();if(sel&&sel.kind==='new'&&sel.t===T())PP.push({x:sel.x,y:sel.y,bw:sel.bw,bh:sel.bh,joueur:0,key:'new'});
@@ -336,7 +352,7 @@ document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textar
  else if(/^[0-9]$/.test(e.key)&&sel){setCorr(e.key==='0'?10:+e.key)}});
 const charger=async()=>{const r=await fetch(API+'qq'),d=await r.json();
  if(!d.qq){$('selinfo').textContent='Le suivi de ce point n\'est pas encore calculé : reviens au logiciel, étape « Qui est qui ».';return}
- D=d.qq;DQ=d.disciq||null;const S=d.saisies;$('titre').textContent=`${d.seance} · point ${d.point}`;document.title=`Qui est qui – point ${d.point}`;
+ D=d.qq;DQ=d.disciq||null;PROPA=d.propagation||[];const S=d.saisies;$('titre').textContent=`${d.seance} · point ${d.point}`;document.title=`Qui est qui – point ${d.point}`;
  $('ov').setAttribute('viewBox',`0 0 ${D.W} ${D.H}`);$('hj').textContent=`Les ${D.joueurs.length} joueurs`;
  const pl=$('pl');pl.setAttribute('viewBox',`-1.5 -1.5 ${D.terrain.longueur+3} ${D.terrain.largeur+3}`);
  names={};teamOv={};for(const[n,v]of Object.entries(S.joueurs)){names[n]=majuscules(v.name||'');if(v.team)teamOv[n]=v.team}
@@ -349,7 +365,7 @@ const recalculer=async()=>{if(enCours){encore=true;return}enCours=true;const b=$
  try{await fetch(API+'suivi',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
   for(;;){await new Promise(r=>setTimeout(r,500));const L=await(await fetch(`/api/taches?seance=${SID}`)).json();const t=L.find(x=>x.cle.endsWith('/suivi_'+PT));
    if(t&&t.etat==='en cours'){$('rmsg').textContent=`⏳ Mise à jour du suivi : ${Math.round(100*t.avancement)} %`+(t.reste_s?` (encore ${t.reste_s} s)`:'')}
-   if(t&&t.etat!=='en cours'){if(t.etat==='fini'){if(!sel||sel.kind!=='new')sel=null;await charger();$('rmsg').textContent='Suivi à jour ✓';$('rmsg').className='ok'}else{$('rmsg').textContent=t.message;$('rmsg').className='attente'}break}}}
+   if(t&&t.etat!=='en cours'){if(t.etat==='fini'){if(!sel||sel.kind!=='new')sel=null;await charger();$('rmsg').textContent='Suivi à jour ✓'+msgPlage();$('rmsg').className='ok'}else{$('rmsg').textContent=t.message;$('rmsg').className='attente'}break}}}
  catch(e){$('rmsg').textContent=e.message}
  enCours=false;b.disabled=false;if(encore){encore=false;recalculer()}};
 const recalculBientot=()=>{clearTimeout(minuteur);$('rmsg').textContent='Mise à jour du suivi dans un instant…';$('rmsg').className='attente';minuteur=setTimeout(recalculer,1500)};

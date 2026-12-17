@@ -269,7 +269,9 @@ class Gestion(BaseHTTPRequestHandler):
                 if quoi == "qq":
                     f = d / "qq.json"
                     return {"qq": json.loads(f.read_text(encoding="utf-8")) if f.exists() else None, "saisies": suivi.saisies(sid, k),
-                            "seance": s["nom"], "point": k + 1, "disciq": disciq.du_point(sid, k)}
+                            "seance": s["nom"], "point": k + 1, "disciq": disciq.du_point(sid, k),
+                            "propagation": json.loads((d / "propagation.json").read_text(encoding="utf-8"))
+                            if (d / "propagation.json").exists() else []}
                 if quoi == "noms" and meth == "POST":
                     return taches.lancer(f"{sid}/noms_{k}", "Reconnaissance des joueurs", apparence.proposer, sid, k).vue()
                 if quoi == "saisie" and meth == "POST":
