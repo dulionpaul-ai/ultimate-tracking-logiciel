@@ -8,9 +8,10 @@
 # - à la fin : anti-sauts + lissage selon la confiance (lissage.py)
 import json, numpy as np
 from scipy.optimize import linear_sum_assignment
-from . import seance, sol, lissage
+from . import seance, sol, lissage, equipes
 
 DT = 0.1
+JOURNAL = None          # pour les essais : (joueur, équipe, probabilité d'être de son équipe) à chaque rattachement
 
 
 def dossier_point(sid, k):
@@ -41,7 +42,7 @@ def observations(G, t, poscams, terrain):
         if not sol.garder(c, x, y, poscams, terrain):
             continue
         d = np.hypot(x - poscams[c][0], y - poscams[c][1])
-        P.append([x, y, 1 / (1 + (d / 14) ** 3), c, np.array([b, g, r], float)])
+        P.append([x, y, 1 / (1 + (d / 14) ** 3), c, np.array([b, g, r], float), d])
     P.sort(key=lambda p: -p[2])
     used = [0] * len(P)
     out = []
@@ -57,7 +58,7 @@ def observations(G, t, poscams, terrain):
                 break
         W = sum(q[2] for q in grp)
         out.append({"x": sum(q[0] * q[2] for q in grp) / W, "y": sum(q[1] * q[2] for q in grp) / W,
-                    "col": {q[3]: q[4] for q in grp}})
+                    "col": {q[3]: q[4] for q in grp}, "dist": {q[3]: q[5] for q in grp}})
     res = []
     for o in out:
         if all(np.hypot(o["x"] - r["x"], o["y"] - r["y"]) > 0.6 for r in res):
@@ -106,6 +107,12 @@ def suivre(tache, sid, k):
     if not times:
         raise ValueError("Pas de détection dans ce point : la détection a-t-elle tourné sur ce passage ?")
     FORCE = forces(sid, k, cams)
+    ME = equipes.apprendre(sid, G, poscams, T)
+
+    def p_clair(o):
+        if "pc" not in o:
+            o["pc"] = equipes.proba_clair(ME, {v: (o["dist"][v], c) for v, c in o["col"].items()})
+        return o["pc"]
     # personnes immobiles pendant tout le point (spectateurs, arbitre, sac…) : pas des joueurs
     occ = {}
     for t in times:
@@ -178,9 +185,15 @@ def suivre(tache, sid, k):
                     d = np.hypot(pred[i][0] - o["x"], pred[i][1] - o["y"])
                     cd = coldist(i, o)
                     d += 0 if cd is None else min(cd, 120) / 160
-                    L = np.mean([c.mean() for c in o["col"].values()])
-                    if (team[i] == "clair" and L < 95) or (team[i] == "foncé" and L > 170):
-                        d += 1.5
+                    pc = p_clair(o)
+                    if pc is None:                       # pas de modèle d'équipes : ancienne règle
+                        L = np.mean([c.mean() for c in o["col"].values()])
+                        if (team[i] == "clair" and L < 95) or (team[i] == "foncé" and L > 170):
+                            d += 1.5
+                    else:
+                        pe = pc if team[i] == "clair" else 1 - pc
+                        # maillot de l'autre équipe sans aucun doute : interdit (même pour un joueur fantôme)
+                        d = 1e3 if pe < 0.03 else d - 0.5 * np.log(max(pe, 0.03))
                     C[a, b] = d
             gate = np.array([40.0 if jamais[i] else 2.0 + 0.8 * min(lost[i], 5) for i in free])
             for a, i in enumerate(free):
@@ -188,6 +201,10 @@ def suivre(tache, sid, k):
                     C[a] += 5                                 # seulement si personne d'autre ne prend cette personne
             A, B = linear_sum_assignment(np.where(C < gate[:, None], C, 1e3))
             m = {free[a]: Ob[b] for a, b in zip(A, B) if C[a, b] < gate[a]}
+            if JOURNAL is not None:
+                for i, o in m.items():
+                    pc = p_clair(o)
+                    JOURNAL.append((k, i, team[i], None if pc is None else (pc if team[i] == "clair" else 1 - pc)))
         for i in range(n):
             if i in forced:
                 pos[i] = forced[i]; vel[i] = 0; lost[i] = 0; ok = 2
