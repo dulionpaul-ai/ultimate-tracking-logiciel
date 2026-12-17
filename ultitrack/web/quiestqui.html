@@ -49,6 +49,7 @@ h2{font:700 18px "Segoe UI",system-ui,sans-serif;margin:0 0 6px}
 .pl{gap:2px}.pl div{display:grid;grid-template-columns:28px minmax(0,1fr) 84px;gap:6px;align-items:center;border-radius:6px;padding:1px 2px}
 .pl div.on{background:light-dark(#fff6c2,#3a3410)}
 .pl input{min-height:26px;height:26px;padding:0 8px;font-size:15px;width:100%}
+.dqn{display:flex;flex-wrap:wrap;gap:3px}.dqn button{min-height:24px;height:24px;padding:0 9px;font-size:13px;border-radius:12px;background:#2f6fde;color:#fff;border:0;font-weight:600}.dqn button.pris{background:transparent;color:inherit;border:1px solid var(--rule,#ccc);font-weight:400;opacity:.7}
 .pl button{min-height:26px;height:26px;padding:0 4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .num{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;border:2px solid #000;cursor:pointer}
 .num.C{background:#fff;color:#000}.num.F{background:var(--F);color:#fff}
@@ -101,6 +102,7 @@ h2{font:700 18px "Segoe UI",system-ui,sans-serif;margin:0 0 6px}
 <p class="muted" style="margin:4px 0 0">C'est en fait :</p>
 <div class="corr" id="corr"></div>
 </div>
+<div class="box" id="dqbox"><h2 style="font-size:15px;margin:0 0 4px;display:flex;gap:6px;align-items:center"><span id="dqt">Noms</span> <small class="muted" id="dqi" style="font-weight:400;flex:1"></small><button type="button" id="devine" title="Propose un prénom aux joueurs pas encore nommés, d'après leur apparence (short, jambes, chaussures) dans les points déjà nommés">Deviner les noms</button></h2><div class="dqn" id="dqn"></div><div class="dqn" id="prop" hidden></div></div>
 <div class="box">
 <h2 id="hj">Les joueurs</h2>
 <div class="pl" id="players"></div>
@@ -118,7 +120,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('#aide,#baide'))$('ai
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const Q=new URLSearchParams(location.search),SID=encodeURIComponent(Q.get('seance')||''),PT=+(Q.get('point')||0);
 let show='all';try{show=localStorage.getItem('qq10show')||'all'}catch(e){}
-let D=null,k=0,sel=null,selP=0,playing=false,timer=null,pendingName='';
+let DQ=null,PROP0=null,D=null,k=0,sel=null,selP=0,playing=false,timer=null,pendingName='';
 const API=`/api/seance/${SID}/point/${PT}/`;
 let names={},teamOv={},corr={},pts={},teams={C:'Maillots clairs',F:'Maillots foncés'};
 const N=()=>D?D.frames.length:0;
@@ -207,7 +209,7 @@ const panel=()=>{
  const isFix=sel.kind==='p'||(sel.kind==='b'&&corr[ckey(D.frames[k].b[sel.i])]);
  $('corr').innerHTML=D.joueurs.map(j=>`<button type="button" data-c="${j.n}" class="${p===j.n?'primary':''}" title="${esc(pname(j.n))}">${j.n}<small>${esc(names[j.n]||'')}</small></button>`).join('')+(sel.kind==='b'?`<button type="button" class="wide" data-c="-1">Pas un joueur (public…)</button>`:'')+(isFix?`<button type="button" class="wide" data-c="0">${sel.kind==='p'?'Retirer ce point':'Annuler ma correction'}</button>`:'')+(sel.kind==='new'?`<button type="button" class="wide" data-c="0">Annuler</button>`:'');
 };
-const all=()=>{players();panel();draw()};
+const all=()=>{players();panel();draw();dessineDQ();dessineProp()};
 const setCorr=async c=>{
  if(!sel)return;
  if(sel.kind==='b'){const b=D.frames[k].b[sel.i],key=ckey(b);
@@ -228,14 +230,38 @@ const openEd=(x,y)=>{if(playing)toggle();edOn=true;const ed=$('ed'),p=selPlayer(
  ed.style.left=Math.min(D.W-190,Math.max(0,x))/D.W*100+'%';ed.style.top=Math.max(0,y-24)/D.H*100+'%';ed.value=p>0?(names[p]||''):'';ed.placeholder=p>0?`Nom du joueur ${p}`:'Nom du joueur';ed.style.display='block';const L=$('edlist');L.style.left=ed.style.left;L.style.top=`calc(${ed.style.top} + 32px)`;L.style.display='block';fillList('');ed.focus();ed.select()};
 const fillList=q=>{q=q.trim().toLowerCase();const p=selPlayer();
  const J=D.joueurs.filter(j=>!q||String(j.n)===q||(names[j.n]||'').toLowerCase().includes(q)).sort((a,b)=>(!!names[b.n]-!!names[a.n])||a.n-b.n);
- $('edlist').innerHTML=(J.length?J.map(j=>{const C=teamOf(j.n)==='C';return `<button type="button" data-m="${j.n}" class="${p===j.n?'on':''}"><i style="background:${C?'#fff':'#3a3f4a'};color:${C?'#000':'#fff'}">${j.n}</i>${esc(names[j.n]||'Joueur '+j.n)}</button>`}).join(''):'')+(q&&!findByName(q)?`<p class="muted">Entrée : ${p>0?'renommer le joueur '+p:'nouveau nom'} en « ${esc(q)} »</p>`:'')};
+ const L2=libresDQ().filter(n=>!q||n.toLowerCase().includes(q));
+ $('edlist').innerHTML=L2.map(n=>`<button type="button" data-nm="${esc(n)}"><i style="background:#2f6fde;color:#fff">+</i>${esc(n)}</button>`).join('')+(J.length?J.map(j=>{const C=teamOf(j.n)==='C';return `<button type="button" data-m="${j.n}" class="${p===j.n?'on':''}"><i style="background:${C?'#fff':'#3a3f4a'};color:${C?'#000':'#fff'}">${j.n}</i>${esc(names[j.n]||'Joueur '+j.n)}</button>`}).join(''):'')+(q&&!findByName(q)?`<p class="muted">Entrée : ${p>0?'renommer le joueur '+p:'nouveau nom'} en « ${esc(q)} »</p>`:'')};
 $('ed').addEventListener('input',e=>fillList(e.target.value));
-$('edlist').addEventListener('mousedown',e=>{const b=e.target.closest('[data-m]');if(!b)return;e.preventDefault();const m=+b.dataset.m;edOn=false;$('ed').style.display='none';$('edlist').style.display='none';if(m!==selPlayer())setCorr(m)});
-const closeEd=async ok=>{if(!edOn)return;edOn=false;const ed=$('ed');ed.style.display='none';$('edlist').style.display='none';if(!ok)return;
- const v=ed.value.trim(),p=selPlayer();if(!v)return;const m=findByName(v);
+$('edlist').addEventListener('mousedown',e=>{const c=e.target.closest('[data-nm]');if(c){e.preventDefault();edOn=false;$('ed').style.display='none';$('edlist').style.display='none';nommer(c.dataset.nm);return}
+ const b=e.target.closest('[data-m]');if(!b)return;e.preventDefault();const m=+b.dataset.m;edOn=false;$('ed').style.display='none';$('edlist').style.display='none';if(m!==selPlayer())setCorr(m)});
+const nommer=async v=>{const p=selPlayer();if(!v)return;const m=findByName(v);
  if(m&&m!==p){await setCorr(m);return}
  if(m===p&&p>0)return;
  if(p>0)await setName(p,v);else{pendingName=v;panel()}};
+const closeEd=async ok=>{if(!edOn)return;edOn=false;const ed=$('ed');ed.style.display='none';$('edlist').style.display='none';if(!ok)return;
+ await nommer(ed.value.trim())};
+// prénoms DiscIQ de ce point : ceux qui n'ont pas encore de numéro d'abord
+const libresDQ=()=>DQ?DQ.joueurs.filter(n=>!findByName(n)):[];
+const dessineDQ=()=>{if(!DQ)return;$('dqt').textContent='DiscIQ';
+ $('dqn').innerHTML=DQ.joueurs.map(n=>{const m=findByName(n);return `<button type="button" data-dq="${esc(n)}" class="${m?'pris':''}" title="${m?'Déjà le joueur '+m:'Clique un cadre puis ce prénom'}">${esc(n)}${m?` <small>${m}</small>`:''}</button>`}).join('');
+ $('dqi').textContent=`${DQ.attaque?'nous en attaque':'nous en défense'} · ${DQ.passes} passe${DQ.passes>1?'s':''} · ${DQ.gagnant==='nous'?'gagné':'perdu'}`};
+// propositions d'après l'apparence : l'utilisateur valide un par un ou tout d'un coup
+let PROP=[];
+const dessineProp=()=>{const L=PROP.filter(p=>!names[p.n]&&!findByName(p.nom));$('prop').hidden=!L.length&&!$('prop').dataset.msg;
+ $('prop').innerHTML=($('prop').dataset.msg?`<span class="muted" style="flex-basis:100%">${esc($('prop').dataset.msg)}</span>`:'')+L.map(p=>`<button type="button" data-pn="${p.n}" class="${p.confiance==='sûr'?'':'pris'}" title="${p.confiance} – clique pour accepter">${p.n} = ${esc(p.nom)}${p.confiance==='sûr'?'':' ?'}</button>`).join('')+(L.length>1?`<button type="button" data-pn="tous">✓ Tout accepter</button>`:'')};
+$('prop').addEventListener('click',async e=>{const b=e.target.closest('[data-pn]');if(!b)return;
+ const L=b.dataset.pn==='tous'?PROP.filter(p=>!names[p.n]&&!findByName(p.nom)):PROP.filter(p=>String(p.n)===b.dataset.pn);
+ for(const p of L){if(p.equipe&&p.equipe!==teamOf(p.n)){teamOv[p.n]=p.equipe}await setName(p.n,p.nom)}
+ $('prop').dataset.msg='';dessineProp()});
+$('devine').onclick=async()=>{const b=$('devine');b.disabled=true;$('prop').hidden=false;$('prop').dataset.msg='⏳ Je compare les joueurs aux points déjà nommés…';dessineProp();
+ try{await fetch(API+'noms',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  for(;;){await new Promise(r=>setTimeout(r,600));const L=await(await fetch(`/api/taches?seance=${SID}`)).json();const t=L.find(x=>x.cle.endsWith('/noms_'+PT));
+   if(t&&t.etat==='en cours'){$('prop').dataset.msg=`⏳ ${t.message||'Lecture de la vidéo…'} ${Math.round(100*t.avancement)} %`;dessineProp();continue}
+   if(t){if(t.etat==='fini'){PROP=t.resultat.propositions||[];$('prop').dataset.msg=PROP.length?'Clique pour accepter (vérifie sur la vidéo) :':(t.resultat.message||'Aucune proposition.')}else $('prop').dataset.msg=t.message;break}}}
+ catch(e){$('prop').dataset.msg=e.message}
+ b.disabled=false;dessineProp()};
+$('dqn').addEventListener('click',e=>{const b=e.target.closest('[data-dq]');if(!b)return;if(!sel&&!selP){$('selinfo').textContent='Clique d\'abord sur le cadre du joueur, puis sur son prénom.';return}nommer(b.dataset.dq)});
 $('ed').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();closeEd(true)}if(e.key==='Escape'){e.preventDefault();closeEd(false)}});
 $('ed').addEventListener('blur',()=>closeEd(true));
 let lastC={id:'',t:0};
@@ -301,7 +327,7 @@ document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textar
  else if(/^[0-9]$/.test(e.key)&&sel){setCorr(e.key==='0'?10:+e.key)}});
 const charger=async()=>{const r=await fetch(API+'qq'),d=await r.json();
  if(!d.qq){$('selinfo').textContent='Le suivi de ce point n\'est pas encore calculé : reviens au logiciel, étape « Qui est qui ».';return}
- D=d.qq;const S=d.saisies;$('titre').textContent=`${d.seance} · point ${d.point}`;document.title=`Qui est qui – point ${d.point}`;
+ D=d.qq;DQ=d.disciq||null;const S=d.saisies;$('titre').textContent=`${d.seance} · point ${d.point}`;document.title=`Qui est qui – point ${d.point}`;
  $('ov').setAttribute('viewBox',`0 0 ${D.W} ${D.H}`);$('hj').textContent=`Les ${D.joueurs.length} joueurs`;
  const pl=$('pl');pl.setAttribute('viewBox',`-1.5 -1.5 ${D.terrain.longueur+3} ${D.terrain.largeur+3}`);
  names={};teamOv={};for(const[n,v]of Object.entries(S.joueurs)){names[n]=majuscules(v.name||'');if(v.team)teamOv[n]=v.team}

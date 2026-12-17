@@ -8,7 +8,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 import json, os, sys, subprocess
 import numpy as np
 from collections import OrderedDict
-from . import maj, seance, taches, video, detection, calage, sol, points, suivi, qq, export
+from . import apparence, maj, disciq, seance, taches, video, detection, calage, sol, points, suivi, qq, export
 
 WEB = Path(__file__).parent / "web"
 PORT = 8765
@@ -50,7 +50,7 @@ def oublier_sol(sid):
         f.unlink()
 
 
-def choisir_fichier(titre):
+def choisir_fichier(titre, filtre=("Vidéos", "*.mp4 *.mov *.mkv *.avi")):
     """Fenêtre Windows « Ouvrir » pour choisir la vidéo (le navigateur ne donne pas le chemin)."""
     if sys.platform == "win32":
         # la fenêtre de Windows elle-même, via PowerShell (pas besoin de tkinter)
@@ -60,7 +60,7 @@ def choisir_fichier(titre):
               "$d.Title=$env:UT_TITRE;$d.Filter=$env:UT_FILTRE;"
               "$f=New-Object System.Windows.Forms.Form -Property @{TopMost=$true};"
               "if($d.ShowDialog($f) -eq 'OK'){$d.FileName}")
-        env = {**os.environ, "UT_TITRE": titre, "UT_FILTRE": "Vidéos|*.mp4;*.mov;*.mkv;*.avi|Tous les fichiers|*.*"}
+        env = {**os.environ, "UT_TITRE": titre, "UT_FILTRE": f"{filtre[0]}|{filtre[1].replace(' ', ';')}|Tous les fichiers|*.*"}
         r = subprocess.run(["powershell", "-NoProfile", "-STA", "-Command", ps], capture_output=True, env=env,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         f = r.stdout.decode("utf-8", "replace").strip().lstrip("\ufeff")
@@ -70,7 +70,7 @@ def choisir_fichier(titre):
     root = tk.Tk()
     root.withdraw()
     root.attributes("-topmost", True)
-    f = filedialog.askopenfilename(title=titre, filetypes=[("Vidéos", "*.mp4 *.mov *.mkv *.avi"), ("Tous", "*.*")])
+    f = filedialog.askopenfilename(title=titre, filetypes=[filtre, ("Tous", "*.*")])
     root.destroy()
     return f or None
 
@@ -237,6 +237,15 @@ class Gestion(BaseHTTPRequestHandler):
                     f = seance.fichier(sid, f"calage_{cam}.json")
                     out[cam] = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
                 return out
+            if action == "disciq":
+                if meth == "POST":
+                    f = choisir_fichier("Choisir l'export DiscIQ Coach (fichier .json)", ("Export DiscIQ", "*.json"))
+                    if not f:
+                        return {"annule": True}
+                    return disciq.importer(sid, f)
+                d = disciq.lire(sid)
+                return {"disciq": None if not d else {"match": f"{d.get('teamUs')} – {d.get('teamThem')}",
+                                                      "points": len(d.get("resume_points", []))}}
             if action == "points":
                 if len(p) > 3 and p[3] == "proposer" and meth == "POST":
                     def prop(tache):
@@ -249,7 +258,8 @@ class Gestion(BaseHTTPRequestHandler):
                     return taches.lancer(f"{sid}/points", "Découpage en points", prop).vue()
                 if meth == "POST":
                     return points.ecrire(sid, self.corps()["points"])
-                return {"points": points.lire(sid)}
+                P = points.lire(sid)
+                return {"points": P, "disciq": [disciq.du_point(sid, k) for k in range(len(P or []))]}
             if action == "point":
                 k = int(p[3])
                 quoi = p[4] if len(p) > 4 else ""
@@ -259,7 +269,9 @@ class Gestion(BaseHTTPRequestHandler):
                 if quoi == "qq":
                     f = d / "qq.json"
                     return {"qq": json.loads(f.read_text(encoding="utf-8")) if f.exists() else None, "saisies": suivi.saisies(sid, k),
-                            "seance": s["nom"], "point": k + 1}
+                            "seance": s["nom"], "point": k + 1, "disciq": disciq.du_point(sid, k)}
+                if quoi == "noms" and meth == "POST":
+                    return taches.lancer(f"{sid}/noms_{k}", "Reconnaissance des joueurs", apparence.proposer, sid, k).vue()
                 if quoi == "saisie" and meth == "POST":
                     b = self.corps()
                     S = suivi.saisies(sid, k)

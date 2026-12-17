@@ -39,6 +39,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sel);outline-of
 .barre{height:16px;border-radius:8px;background:var(--rule);overflow:hidden;margin:10px 0}
 .barre i{display:block;height:100%;background:var(--grass);width:0;transition:width .4s}
 .erreur{color:var(--warn);font-weight:600}
+.dq{background:#e8f0ff;color:#123c7a;border-radius:6px;padding:2px 8px;font-size:13px}
+#omsg.ok{color:#1a7f37;font-weight:600}
 .bientot{border:2px dashed var(--rule);border-radius:10px;padding:16px;color:var(--mute)}
 .cal{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:14px;align-items:start}
 .cal .stage{cursor:crosshair;touch-action:none}
@@ -453,30 +455,38 @@ const vDetection=()=>{
 // ——— 5. Points ———
 const vPoints=async()=>{
  if(!S.etapes.calage||!S.etapes.detection){$('sec').innerHTML='<p>Il faut d\'abord le calage des deux caméras et la détection.</p>';return}
- let P=(await api(`seance/${sid()}/points`)).points;
- const dessinePts=()=>{$('liste').innerHTML=(P||[]).map((p,j)=>`<div class="pt"><b>Point ${j+1}</b><img loading="lazy" src="/api/seance/${sid()}/image?t=${p.debut}&l=400" alt="Début du point ${j+1}">
+ let R=await api(`seance/${sid()}/points`),P=R.points,D=R.disciq||[];
+ const infoD=d=>d?`<span class="dq" title="${d.joueurs.join(', ')}">DiscIQ n°${d.numero} · ${d.attaque?'attaque':'défense'} · ${d.gagnant==='nous'?'gagné':'perdu'}</span>`:'';
+ const dessinePts=()=>{$('liste').innerHTML=(P||[]).map((p,j)=>`<div class="pt"><b>Point ${j+1}</b>${infoD(D[j])}<img loading="lazy" src="/api/seance/${sid()}/image?t=${p.debut}&l=400" alt="Début du point ${j+1}">
   <label>début <input data-d="${j}" value="${hms(p.debut)}"></label><label>fin <input data-f="${j}" value="${hms(p.fin)}"></label><span class="muted">${duree(p.fin-p.debut)}</span><button data-x="${j}">Supprimer</button></div>`).join('')||'<p class="muted">Aucun point pour l\'instant.</p>';
   $('liste').querySelectorAll('[data-d]').forEach(e=>e.onchange=()=>{P[+e.dataset.d].debut=sec(e.value);dessinePts()});
   $('liste').querySelectorAll('[data-f]').forEach(e=>e.onchange=()=>{P[+e.dataset.f].fin=sec(e.value);dessinePts()});
-  $('liste').querySelectorAll('[data-x]').forEach(e=>e.onclick=()=>{P.splice(+e.dataset.x,1);dessinePts()})};
+  $('liste').querySelectorAll('[data-x]').forEach(e=>e.onclick=()=>{P.splice(+e.dataset.x,1);D.splice(+e.dataset.x,1);dessinePts()})};
  $('sec').innerHTML=`<h2>Les points</h2>
  <p>Un point commence quand les deux équipes sont alignées sur leur ligne de fond (le tir d'engagement) et finit avec le point marqué. Le logiciel les cherche tout seul ; corrige les heures si besoin (format minutes:secondes, ex. 12:05.5).</p>
- <div class="row"><button id="prop">Trouver les points automatiquement</button><button id="aj">Ajouter un point</button></div>${barre('p')}
+ <div class="row"><button id="dq">Importer de DiscIQ Coach</button><button id="prop">Trouver les points automatiquement</button><button id="aj">Ajouter un point</button></div>${barre('p')}
  <div class="pts" id="liste"></div>
  <div class="row"><button class="primary" id="ok">Enregistrer les points</button><span id="omsg" class="muted"></span></div>`;
  dessinePts();
+ $('dq').onclick=async()=>{
+  if(P&&P.length&&!confirm('Remplacer les points actuels par ceux de DiscIQ ? Les noms déjà donnés dans « Qui est qui » peuvent ne plus correspondre.'))return;
+  $('omsg').className='muted';$('omsg').textContent='Choisis le fichier .json exporté de DiscIQ Coach (la fenêtre peut s\'ouvrir derrière le navigateur)…';
+  try{const r=await api(`seance/${sid()}/disciq`,{});if(r.annule){$('omsg').textContent='';return}
+   R=await api(`seance/${sid()}/points`);P=R.points;D=R.disciq||[];dessinePts();S.etapes.points=true;
+   $('omsg').className='ok';$('omsg').textContent=`✓ ${r.match}, score ${r.score} : ${r.points} point(s) importé(s)`+(r.hors_analyse?` (${r.hors_analyse} hors de la partie déjà analysée)`:'')+'. Vérifie les heures puis enregistre.'}
+  catch(e){$('omsg').className='erreur';$('omsg').textContent=e.message}};
  $('prop').onclick=async()=>{await api(`seance/${sid()}/points/proposer`,{});veille('points','p',t=>{if(t.etat==='fini'){P=t.resultat;dessinePts();$('omsg').textContent='Vérifie puis enregistre.'}})};
  $('aj').onclick=()=>{const d=P&&P.length?P[P.length-1].fin+5:0;(P=P||[]).push({debut:d,fin:Math.min(S.infos.duree,d+60)});dessinePts()};
  $('ok').onclick=async()=>{try{P=await api(`seance/${sid()}/points`,{points:P||[]});aller('suivi')}catch(e){$('omsg').textContent=e.message;$('omsg').className='erreur'}}};
 
 // ——— 6. Qui est qui ———
 const vSuivi=async()=>{
- const P=(await api(`seance/${sid()}/points`)).points;
+ const R=await api(`seance/${sid()}/points`),P=R.points,D=R.disciq||[];
  if(!P||!P.length){$('sec').innerHTML='<p>Il faut d\'abord enregistrer les points.</p>';return}
  const E=await Promise.all(P.map((_,k)=>api(`seance/${sid()}/point/${k}/etat`)));
  $('sec').innerHTML=`<h2>Qui est qui</h2>
  <p>Pour chaque point : le logiciel suit les joueurs (quelques secondes), puis tu ouvres l'écran « Qui est qui » pour donner les noms et corriger les erreurs. Tes corrections sont gardées si tu recalcules.</p>
- <div class="pts">${P.map((p,k)=>`<div class="pt"><b>Point ${k+1}</b><span class="muted">${hms(p.debut)} → ${hms(p.fin)}</span>
+ <div class="pts">${P.map((p,k)=>`<div class="pt"><b>Point ${k+1}</b><span class="muted">${hms(p.debut)} → ${hms(p.fin)}</span>${D[k]?`<span class="dq">${D[k].joueurs.join(', ')}</span>`:''}
   <button data-s="${k}" class="${E[k]['suivi.json']?'':'primary'}">${E[k]['suivi.json']?'Recalculer le suivi':'Calculer le suivi'}</button>
   ${E[k]['suivi.json']?`<button class="primary" data-q="${k}">Ouvrir Qui est qui</button>`:''}<span style="flex-basis:100%"></span><div style="flex:1">${barre('s'+k)}</div></div>`).join('')}</div>
  <div class="row"><button id="tous">Calculer le suivi de tous les points</button></div>`;
