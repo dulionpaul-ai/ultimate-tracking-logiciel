@@ -39,7 +39,7 @@ def choisir_match(d, duree_video):
 
 
 def points_du_match(m, duree_video, cherche=None):
-    """cherche(t0, a, b) → instant du pull vu dans la vidéo entre a et b, de préférence près de t0, ou None."""
+    """cherche(t0, a, b, penalite) → instant du pull vu dans la vidéo entre a et b, de préférence près de t0, ou None."""
     P = sorted((p for p in m["points"] if p.get("videoTimecode")), key=lambda p: secondes(p["videoTimecode"]))
     out, fin_prec = [], 0.0
     for p in P:
@@ -54,10 +54,10 @@ def points_du_match(m, duree_video, cherche=None):
         if cherche:
             # la durée saisie est parfois trop longue (pauses), parfois trop courte : on cherche dans tout
             # l'intervalle depuis la fin du point précédent, en préférant les instants proches de l'estimation
-            a, b = max(fin_prec, fin - 150), fin - 8
+            # (durée douteuse : aucune préférence, le meilleur alignement depuis le point précédent)
+            a, b = (fin_prec if douteux else max(fin_prec, fin - 150)), fin - 8
             if b > a:
-                c = min(max(deb0, a), b) if not douteux else (a + b) / 2
-                pull = cherche(c, a, b)
+                pull = cherche(min(max(deb0, a), b), a, b, 0.0 if douteux else 0.002)
             if pull is not None and not (fin_prec - 1 <= pull <= fin - 3):
                 pull = None
         if pull is not None:
@@ -99,7 +99,7 @@ def importer(sid, chemin):
     if plage_detectee(sid):
         try:
             B = points.bords_par_instant(sid)
-            cherche = lambda t0, a, b: points.pull_proche(B, t0, penalite=0.002, bornes=(a, b))
+            cherche = lambda t0, a, b, pen: points.pull_proche(B, t0, penalite=pen, bornes=(a, b))
             if B:
                 v = [B[t][0] for t in B if B[t][1] >= 4]
                 diag = (f"repérage du pull : {len(B)} instants, {len(v)} avec au moins 4 personnes sur le terrain, "

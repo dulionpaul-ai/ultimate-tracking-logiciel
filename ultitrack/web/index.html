@@ -63,6 +63,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sel);outline-of
 .reps button.fait{background:light-dark(#e3f3e8,#173524)}
 .reps h3{font-size:14px;margin:8px 0 2px;color:var(--mute)}
 .pts{display:grid;gap:8px;margin:10px 0}
+.aff{border-top:1px solid var(--rule);margin-top:12px;padding-top:4px}.aff h3{margin:6px 0 2px}.aff p{margin:2px 0 6px}.aff .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}.aff .duo[hidden]{display:none}.aff .duo img{width:100%;border-radius:6px;max-height:calc(100vh - 560px);object-fit:contain;background:#0002}
 .ptsc{display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));grid-auto-flow:column;grid-auto-columns:minmax(430px,1fr);row-gap:6px;column-gap:18px;margin:8px 0}
 .ptc{display:flex;gap:8px;align-items:center;border:1px solid var(--rule);border-radius:8px;padding:5px 7px}
 .ptc img{width:96px;border-radius:5px;cursor:pointer;aspect-ratio:16/9;object-fit:cover;background:#0002}.ptc>div{display:grid;gap:3px;min-width:0;flex:1}.ptc .dur{width:62px;white-space:nowrap}.ptc .bvoir{margin-left:auto}
@@ -449,12 +450,26 @@ const vDetection=()=>{
  <p>Le logiciel repère toutes les personnes, 10 fois par seconde, sur les deux vues. C'est l'étape la plus longue : tu peux faire autre chose pendant ce temps.</p>
  <p class="muted" id="mat">Matériel : …</p>
  <div class="row"><button class="primary" id="go">${S.etapes.detection?'Relancer la détection':'Lancer la détection'}</button><button id="essai">Essai sur 30 secondes</button><button id="stop">Arrêter</button></div>
- ${barre('d')}${S.etapes.detection?'<div class="row"><button class="primary" id="suite">Suivant : les points</button></div>':''}`;
+ ${barre('d')}${S.etapes.detection?'<div class="row"><button class="primary" id="suite">Suivant : les points</button></div>':''}
+ ${S.etapes.detection&&S.etapes.calage?`<div class="aff"><h3>Affiner le calage avec les joueurs</h3>
+ <p class="muted">Au milieu du terrain, les deux caméras voient les mêmes joueurs : le logiciel ajuste les deux calages pour qu'un joueur tombe au même endroit avec les deux caméras (en gardant tes repères). Environ 30 secondes. Tu vérifies ensuite le quadrillage et tu choisis.</p>
+ <div class="row"><button id="aff">Affiner le calage</button><button id="affno" hidden>Revenir à l'ancien calage</button><span id="affinfo" class="muted"></span></div>${barre('a')}
+ <div class="duo" id="affimg" hidden><img id="ai1" alt="Quadrillage caméra 1"><img id="ai2" alt="Quadrillage caméra 2"></div></div>`:''}`;
  api(`seance/${sid()}/materiel`).then(d=>$('mat').textContent='Calcul sur : '+d.appareil).catch(()=>{});
  const lance=async corps=>{try{await api(`seance/${sid()}/detection`,corps)}catch(e){$('dmsg').textContent=e.message}veille('detection','d',()=>recharger())};
  $('go').onclick=()=>lance({});$('essai').onclick=()=>lance({fin:30});
  $('stop').onclick=()=>api(`seance/${sid()}/arreter`,{tache:'detection'});
  if($('suite'))$('suite').onclick=()=>aller('points');
+ if($('aff')){
+  const tImg=Math.round((S.infos.duree||60)*0.4);
+  const montre=async()=>{const e=await api(`seance/${sid()}/affinage`);$('affno').hidden=!e.annulable;
+   $('affinfo').textContent=e.info&&e.annulable?`Calage affiné : écart entre les deux caméras ${String(e.info.ecart_avant).replace('.',',')} m → ${String(e.info.ecart_apres).replace('.',',')} m. Le quadrillage colle aux lignes ? Sinon, reviens à l'ancien.`:'';
+   if(e.annulable){$('affimg').hidden=false;const v=Date.now();$('ai1').src=`/api/seance/${sid()}/vue?cam=cam1&t=${tImg}&l=960&grille=1&v=${v}`;$('ai2').src=`/api/seance/${sid()}/vue?cam=cam2&t=${tImg}&l=960&grille=1&v=${v}`}
+   else $('affimg').hidden=true};
+  $('aff').onclick=async()=>{$('aff').disabled=true;try{await api(`seance/${sid()}/affinage`,{})}catch(e){$('amsg').textContent=e.message;$('aff').disabled=false;return}
+   veille('affinage','a',async t=>{$('aff').disabled=false;S.etapes=(await api(`seance/${sid()}`)).etapes;montre()})};
+  $('affno').onclick=async()=>{await api(`seance/${sid()}/affinage/annuler`,{});$('amsg').textContent='Ancien calage remis.';montre()};
+  montre()}
  veille('detection','d',()=>recharger())};
 
 // ——— 5. Points ———

@@ -67,7 +67,8 @@ def ecrire(sid, pts):
 
 def bords_par_instant(sid, pas=0.5):
     """Pour chaque instant (toutes les 0,5 s) : part des personnes vues sur le terrain qui sont
-    près d'une ligne d'en-but, et leur nombre. Avant le pull, presque tout le monde y est."""
+    près d'une ligne d'en-but (0 si l'une des deux lignes est vide), et leur nombre.
+    Avant le pull, presque tout le monde y est. Chaque joueur peut compter deux fois (deux caméras)."""
     s = seance.lire(sid)
     T = s["terrain"]
     L, e = T["longueur"], T["en_but"]
@@ -79,8 +80,9 @@ def bords_par_instant(sid, pas=0.5):
     out = {}
     for t, X in par_t.items():
         X = np.array(X)
-        bord = np.sum((X < e + 4) | (X > L - e - 4))
-        out[t] = (bord / len(X), len(X))
+        g, d = np.sum(X < e + 4), np.sum(X > L - e - 4)
+        # avant un pull, les DEUX lignes d'en-but sont occupées : sinon c'est un arrêt de jeu d'un seul côté
+        out[t] = ((g + d) / len(X) if min(g, d) >= 3 else 0.0, len(X))
     return out
 
 

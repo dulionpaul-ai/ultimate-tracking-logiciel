@@ -8,7 +8,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 import json, os, sys, subprocess
 import numpy as np
 from collections import OrderedDict
-from . import apparence, maj, disciq, seance, taches, video, detection, calage, sol, points, suivi, qq, export
+from . import apparence, recalage, maj, disciq, seance, taches, video, detection, calage, sol, points, suivi, qq, export
 
 WEB = Path(__file__).parent / "web"
 PORT = 8765
@@ -309,6 +309,23 @@ class Gestion(BaseHTTPRequestHandler):
                                   int(b.get("ips", 10)), int(b.get("taille", 1920)),
                                   float(b.get("debut", 0)), b.get("fin"))
                 return t.vue()
+            if action == "affinage":
+                if len(p) > 3 and p[3] == "annuler" and meth == "POST":
+                    r = recalage.annuler(sid)
+                    oublier_sol(sid)
+                    _cache.clear()
+                    return r
+                if meth == "POST":
+                    def aff(tache):
+                        r = recalage.affiner(tache, sid)
+                        oublier_sol(sid)
+                        _cache.clear()
+                        return r
+                    return taches.lancer(f"{sid}/affinage", "Affinage du calage", aff).vue()
+                f = seance.fichier(sid, "calage_cam1.json")
+                d = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+                return {"annulable": seance.fichier(sid, "calage_cam1_avant_affinage.json").exists(),
+                        "info": d.get("affinage")}
             if action == "arreter" and meth == "POST":
                 taches.arreter(f"{sid}/{self.corps()['tache']}")
                 return {"ok": True}

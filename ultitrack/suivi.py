@@ -112,29 +112,45 @@ def suivre(tache, sid, k):
         for o in observations(G, t, poscams, T):
             occ.setdefault((round(o["x"] / 1.5), round(o["y"] / 1.5)), set()).add(t)
     def immobile(o):
+        # seulement au bord ou hors du terrain : sur le terrain, une équipe peut rester longtemps sur sa ligne
+        if 1.5 < o["x"] < T["longueur"] - 1.5 and 1.5 < o["y"] < T["largeur"] - 1.5:
+            return False
         cx, cy = round(o["x"] / 1.5), round(o["y"] / 1.5)
         vus = set().union(*(occ.get((cx + a, cy + b), set()) for a in (-1, 0, 1) for b in (-1, 0, 1)))
         return len(vus) > 0.6 * len(times)
     # départ : les N les plus à gauche et les N les plus à droite (chaque équipe sur sa ligne)
     O, meilleur = [], []
-    for t in times[:10]:
+    for t in times[:30]:                                      # les 3 premières secondes
         O = sorted((o for o in observations(G, t, poscams, T) if not immobile(o)), key=lambda o: o["x"])
         if len(O) > len(meilleur):
             meilleur = O
         if len(O) >= 2 * N:
             break
     O = meilleur
-    if len(O) < 2 * N:
-        raise ValueError(f"Seulement {len(O)} joueurs vus au début du point (il en faut {2 * N}). "
+    if len(O) < 2 * N - 2:
+        raise ValueError(f"Seulement {len(O)} joueurs vus au début du point (il en faut au moins {2 * N - 2}). "
                          "Choisis un début de point où tout le monde est visible.")
-    gauche, droite = O[:N], O[-N:]
-    lum = lambda grp: np.mean([np.mean([c.mean() for c in o["col"].values()]) for o in grp])
+    # chaque équipe sur sa moitié ; s'il manque 1 ou 2 joueurs (cachés derrière un autre), on les pose
+    # sur la ligne de leur équipe : ils seront rattachés à la première personne libre qui apparaît
+    mi = T["longueur"] / 2
+    gauche, droite = [o for o in O if o["x"] < mi][:N], [o for o in O if o["x"] >= mi][-N:]
+    absents = set()
+    for grp, x0 in ((gauche, T["en_but"]), (droite, T["longueur"] - T["en_but"])):
+        if not grp:
+            raise ValueError("Une équipe n'est pas visible au début du point : vérifie le début du point.")
+        while len(grp) < N:
+            fantome = {"x": float(np.mean([o["x"] for o in grp])) if grp else x0, "y": T["largeur"] / 2,
+                       "col": {v: c.copy() for v, c in grp[0]["col"].items()}}
+            absents.add(id(fantome))
+            grp.append(fantome)
+    lum = lambda grp: np.mean([np.mean([c.mean() for c in o["col"].values()]) for o in grp if id(o) not in absents])
     clairs, fonces = (gauche, droite) if lum(gauche) > lum(droite) else (droite, gauche)
     clairs.sort(key=lambda o: o["y"]); fonces.sort(key=lambda o: o["y"])
     O = clairs + fonces                                       # clairs = 1..N, foncés = N+1..2N
     team = ["clair"] * N + ["foncé"] * N
     n = 2 * N
     pos = np.array([[o["x"], o["y"]] for o in O]); vel = np.zeros((n, 2)); lost = np.zeros(n)
+    jamais = np.array([id(o) in absents for o in O])          # pas encore vu : peut être rattaché de loin
     colm = [dict(o["col"]) for o in O]
     tr = [[] for _ in range(n)]
 
@@ -166,7 +182,10 @@ def suivre(tache, sid, k):
                     if (team[i] == "clair" and L < 95) or (team[i] == "foncé" and L > 170):
                         d += 1.5
                     C[a, b] = d
-            gate = np.array([2.0 + 0.8 * min(lost[i], 5) for i in free])
+            gate = np.array([40.0 if jamais[i] else 2.0 + 0.8 * min(lost[i], 5) for i in free])
+            for a, i in enumerate(free):
+                if jamais[i]:
+                    C[a] += 5                                 # seulement si personne d'autre ne prend cette personne
             A, B = linear_sum_assignment(np.where(C < gate[:, None], C, 1e3))
             m = {free[a]: Ob[b] for a, b in zip(A, B) if C[a, b] < gate[a]}
         for i in range(n):
@@ -175,7 +194,7 @@ def suivre(tache, sid, k):
             elif i in m:
                 o = m[i]; new = np.array([o["x"], o["y"]])
                 vel[i] = 0.6 * vel[i] + 0.4 * (new - pos[i]) / (DT * (1 + lost[i]))
-                pos[i] = new; lost[i] = 0; ok = 1
+                pos[i] = new; lost[i] = 0; ok = 1; jamais[i] = False
                 for v, c in o["col"].items():
                     colm[i][v] = 0.9 * colm[i][v] + 0.1 * c if v in colm[i] else c
             else:
