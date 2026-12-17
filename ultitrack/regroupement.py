@@ -42,6 +42,36 @@ def _iou(a, b):
     return i / ((a[3] - a[1]) * (a[4] - a[2]) + (b[3] - b[1]) * (b[4] - b[2]) - i + 1e-9)
 
 
+def isoles(B):
+    """Cadres sûrs d'une image : assez grands et ne touchant aucun autre cadre (mêmes règles que les morceaux)."""
+    B = [b for b in B if b[5] >= 0.4]
+    return [b for b in B if b[4] - b[2] >= MIN_H and not any(o is not b and _chevauche(b, o) for o in B)]
+
+
+def ecrire_vignettes(sid, idx, cartes, jpg, coupure):
+    """Vignettes prises pendant la détection (appelé juste après l'écriture des détections)."""
+    d = _dossier(sid)
+    (d / "vignettes.bin").write_bytes(jpg)
+    np.save(d / "vignettes_cartes.npy", np.array(cartes, np.float16).reshape(-1, 15 * len(apparence.PARTIES)))
+    (d / "vignettes.json").write_text(json.dumps({"coupure": coupure, "idx": idx}, separators=(",", ":")),
+                                      encoding="utf-8")
+
+
+def _vignettes(sid):
+    """Vignettes de la détection si elles vont avec les détections actuelles, sinon None."""
+    d = seance.dossier(sid) / "regroupement"
+    f = d / "vignettes.json"
+    if not f.exists() or not (d / "vignettes.bin").exists() or not (d / "vignettes_cartes.npy").exists():
+        return None
+    det = [seance.fichier(sid, f"detections_{c}.json") for c in sol.CAMS]
+    if any(x.exists() and x.stat().st_mtime > f.stat().st_mtime + 1 for x in det):
+        return None                       # détection refaite depuis (ancienne version sans vignettes)
+    v = json.loads(f.read_text(encoding="utf-8"))
+    if v.get("coupure") != seance.lire(sid).get("coupure"):
+        return None
+    return v["idx"], np.load(d / "vignettes_cartes.npy").astype(np.float32), (d / "vignettes.bin").read_bytes()
+
+
 def decouper(sid):
     """Petits morceaux sûrs de toutes les caméras : [{cle, cam, b: [[t,x1,y1,x2,y2,conf,b,g,r]...], g: [[X,Y]...]}]."""
     s = seance.lire(sid)
@@ -109,6 +139,9 @@ def preparer(tache, sid):
     tache.progres(0.01, "Découpage en petits morceaux sûrs…")
     M = decouper(sid)
     s = seance.lire(sid)
+    V = _vignettes(sid)
+    if V is not None:
+        return _depuis_vignettes(tache, sid, M, V, cle)
     # images à lire : PHOTOS instants par morceau, répartis dedans
     besoin = {}
     for i, m in enumerate(M):
@@ -152,16 +185,41 @@ def preparer(tache, sid):
                           f"Photos des joueurs : {t / 60:.0f} min sur {instants[-1] / 60:.0f} min")
     cap.release()
     garde = [i for i in range(len(M)) if cartes[i] and photo[i] is not None]
-    M = [M[i] for i in garde]
-    C = np.array([np.mean(cartes[i], 0) for i in garde], np.float32)
-    # planches de photos : morceau i dans la planche i // PAR_PLANCHE, colonne i % PAR_PLANCHE
+    return _ecrire(sid, [M[i] for i in garde], np.array([np.mean(cartes[i], 0) for i in garde], np.float32),
+                   [photo[i] for i in garde], cle, tache)
+
+
+def _depuis_vignettes(tache, sid, M, V, cle):
+    """Photos et couleurs prises pendant la détection : rien à relire dans la vidéo."""
+    idx, CV, jpg = V
+    ou = {(c, round(t, 2), x1, y1): k for k, (c, t, x1, y1, _, _) in enumerate(idx)}
+    cartes, photo = [], []
+    for i, m in enumerate(M):
+        ks = [ou[k] for k in ((m["cam"], round(b[0], 2), int(b[1]), int(b[2])) for b in m["b"]) if k in ou]
+        if not ks:
+            cartes.append(None)
+            photo.append(None)
+            continue
+        cartes.append(CV[ks].mean(0))
+        k = max(ks, key=lambda k: idx[k][5])          # la plus nette (fichier le plus gros)
+        o, n = idx[k][4], idx[k][5]
+        photo.append(cv2.imdecode(np.frombuffer(jpg[o:o + n], np.uint8), cv2.IMREAD_COLOR))
+        if i % 200 == 0:
+            tache.progres(0.1 + 0.85 * i / max(1, len(M)), "Photos des joueurs…")
+    garde = [i for i in range(len(M)) if cartes[i] is not None and photo[i] is not None]
+    return _ecrire(sid, [M[i] for i in garde], np.array([cartes[i] for i in garde], np.float32),
+                   [photo[i] for i in garde], cle, tache)
+
+
+def _ecrire(sid, M, C, photos, cle, tache):
+    d = _dossier(sid)
     for f in d.glob("photos_*.jpg"):
         f.unlink()
-    for a in range(0, max(1, len(garde)), PAR_PLANCHE):
-        L = [photo[i] for i in garde[a:a + PAR_PLANCHE]] or [np.zeros((160, 64, 3), np.uint8)]
+    for a in range(0, max(1, len(photos)), PAR_PLANCHE):
+        L = photos[a:a + PAR_PLANCHE] or [np.zeros((160, 64, 3), np.uint8)]
         cv2.imwrite(str(d / f"photos_{a // PAR_PLANCHE}.jpg"), np.hstack(L), [cv2.IMWRITE_JPEG_QUALITY, 85])
     np.save(d / "cartes.npy", C)
-    fm.write_text(json.dumps({"cle": cle, "morceaux": M}, separators=(",", ":")), encoding="utf-8")
+    (d / "morceaux.json").write_text(json.dumps({"cle": cle, "morceaux": M}, separators=(",", ":")), encoding="utf-8")
     with _verrou:
         _cache.pop(sid, None)
     tache.message = f"{len(M)} morceaux"
