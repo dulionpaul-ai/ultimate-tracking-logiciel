@@ -1,4 +1,5 @@
 Nouveautés (la plus récente en haut ; une ligne « version : ce qui change »)
+0.8.2 : import DiscIQ : les points tombent maintenant au bon moment (l’heure DiscIQ est vers la fin du point ; le début est calé sur le pull). Refais l’import pour en profiter.
 0.8.1 : étape Points : clique sur l’image d’un point pour voir la vidéo (lecture, image par image) et placer le début et la fin au bon moment.
 0.8.0 : import DiscIQ Coach (points découpés tout seuls, prénoms du point en boutons rapides) ; bouton « Deviner les noms » d’après l’apparence (short, jambes, chaussures).
 0.7.0 : calage : le quadrillage s'affiche tout de suite sur la vidéo (plus besoin du plan) ; gros ronds pour les coins et débuts de zone, petits ronds tous les 5 m ; chaque point reste là où tu le poses

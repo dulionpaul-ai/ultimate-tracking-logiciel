@@ -5,7 +5,8 @@ import json, numpy as np
 from . import seance, sol
 
 
-def proposer(sid):
+def pulls(sid):
+    """Instants où les équipes quittent leur alignement sur les lignes d'en-but (le pull), et la fin des données."""
     s = seance.lire(sid)
     T, N = s["terrain"], int(s["joueurs_par_equipe"])
     L, e = T["longueur"], T["en_but"]
@@ -34,6 +35,11 @@ def proposer(sid):
                 j -= 1
             if not debuts or t - debuts[-1] > 20:
                 debuts.append(t)
+    return debuts, instants
+
+
+def proposer(sid):
+    debuts, instants = pulls(sid)
     fin_video = instants[-1] if instants else 0
     pts = []
     for k, d in enumerate(debuts):

@@ -5,8 +5,12 @@
 import json
 from . import seance, video
 
-AVANT = 2.0          # on commence le point un peu avant le pull
-ECART = 2.0          # et on le finit un peu avant le point suivant
+# Les heures vidéo DiscIQ sont « automatiques » : c'est l'endroit où en était la vidéo au moment de la saisie,
+# environ 5 s avant la fin du point (vérifié par l'utilisateur sur les points 1 et 2 du match contre Saône X).
+# Le début se déduit de la durée saisie, puis se cale sur le pull (fin de l'alignement des deux équipes) s'il est trouvé.
+APRES_FIN = 5.0      # fin réelle ≈ heure DiscIQ + 5 s
+AVANT_PULL = 1.0     # on démarre 1 s avant le pull (joueurs encore alignés : utile au suivi)
+DUREE_DOUTEUSE = 75  # au-delà, la durée saisie comprend sans doute des pauses
 
 
 def secondes(tc):
@@ -34,28 +38,38 @@ def choisir_match(d, duree_video):
     return max(M, key=note)
 
 
-def points_du_match(m, duree_video):
+def points_du_match(m, duree_video, pulls=()):
     P = sorted((p for p in m["points"] if p.get("videoTimecode")), key=lambda p: secondes(p["videoTimecode"]))
-    out = []
-    for i, p in enumerate(P):
+    out, fin_prec = [], 0.0
+    for p in P:
         t = secondes(p["videoTimecode"])
-        if t > duree_video:
+        if t > duree_video + 10:
             continue
-        # la durée DiscIQ est celle de la saisie (souvent plus longue que le vrai point)
-        fin = t + max(p.get("durationMs", 60000) / 1000, 30) + 10
-        if i + 1 < len(P):
-            fin = min(fin, secondes(P[i + 1]["videoTimecode"]) - ECART)
-        fin = min(fin, duree_video)
-        deb = max(0.0, t - AVANT)
+        dur = p.get("durationMs", 60000) / 1000
+        fin = min(t + APRES_FIN, duree_video)
+        douteux = dur > DUREE_DOUTEUSE
+        deb0 = fin - dur - 3
+        if douteux:
+            cands = [x for x in pulls if max(deb0, fin_prec) - 2 <= x <= fin - 8]
+            pull = max(cands) if cands else None
+        else:
+            cands = [x for x in pulls if abs(x - deb0) <= 8 and x >= fin_prec - 2]
+            pull = min(cands, key=lambda x: abs(x - deb0)) if cands else None
+        if pull is not None:
+            deb = pull - AVANT_PULL
+        else:
+            deb = max(deb0, fin - 60) if douteux else deb0 - AVANT_PULL
+        deb = max(0.0, deb, fin_prec)
         if fin <= deb + 3:
-            fin = deb + 3
-        passes = [{"de": e.get("from"), "a": e.get("to"), "lancer": e.get("throwType"), "longueur": e.get("passLength")}
-                  for e in sorted(p.get("events", []), key=lambda e: e.get("time", 0)) if e.get("type") == "pass"]
+            continue
+        fin_prec = fin
+        passes = [e for e in p.get("events", []) if e.get("type") == "pass"]
         out.append({"debut": round(deb, 1), "fin": round(fin, 1), "disciq": {
             "numero": p.get("number"), "attaque": bool(p.get("isAttack")),
             "gagnant": "nous" if p.get("winner") == "us" else "eux",
             "joueurs": list(p.get("onField", [])), "passes": len(passes),
-            "pertes": len(p.get("turnovers", [])), "debut_video": t}})
+            "pertes": len(p.get("turnovers", [])), "debut_video": t,
+            "pull_trouve": pull is not None}})
     return out
 
 
@@ -75,7 +89,12 @@ def importer(sid, chemin):
     d = json.loads(open(chemin, encoding="utf-8").read())
     duree = video.infos(s["video"])["duree"]
     m = choisir_match(d, duree)
-    pts = points_du_match(m, duree)
+    from . import points
+    try:
+        pl = points.pulls(sid)[0] if plage_detectee(sid) else []
+    except Exception:
+        pl = []
+    pts = points_du_match(m, duree, pl)
     if not pts:
         raise ValueError("Les points de ce match tombent après la fin de la vidéo : est-ce bien la même vidéo ?")
     if not any(p["disciq"]["joueurs"] for p in pts):
@@ -83,7 +102,6 @@ def importer(sid, chemin):
     garde = {k: v for k, v in m.items() if k != "playerStats"}
     garde["resume_points"] = [p["disciq"] for p in pts]
     seance.fichier(sid, "disciq.json").write_text(json.dumps(garde, ensure_ascii=False), encoding="utf-8")
-    from . import points
     plage, hors = plage_detectee(sid), 0
     if plage:                 # seulement les points de la partie déjà analysée
         dedans = [p for p in pts if p["fin"] > plage[0] + 3 and p["debut"] < plage[1] - 3]
@@ -94,7 +112,8 @@ def importer(sid, chemin):
         points.ecrire(sid, pts)   # ne garde que début et fin : le lien se refait par l'heure (voir du_point)
     noms = sorted({n for p in pts for n in p["disciq"]["joueurs"]})
     return {"match": f"{m.get('teamUs') or 'Nous'} – {m.get('teamThem', '')} ({m.get('date', '')})",
-            "points": len(pts), "hors_analyse": hors, "plage": plage, "joueurs": noms,
+            "points": len(pts), "hors_analyse": hors, "plage": plage,
+            "pulls_trouves": sum(p["disciq"]["pull_trouve"] for p in pts), "joueurs": noms,
             "score": f"{m.get('scoreUs', '?')}–{m.get('scoreThem', '?')}"}
 
 
@@ -104,12 +123,13 @@ def lire(sid):
 
 
 def du_point(sid, k):
-    """Les infos DiscIQ du point k : celui dont le début vidéo tombe dans ce point (ou None).
+    """Les infos DiscIQ du point k : celui dont l'heure vidéo DiscIQ tombe dans ce point (ou None).
     Le lien se fait par l'heure, donc il tient même si l'utilisateur retouche les points."""
     from . import points
     d, P = lire(sid), points.lire(sid) or []
     if not d or k >= len(P):
         return None
     deb, fin = P[k]["debut"], P[k]["fin"]
-    cands = [r for r in d.get("resume_points", []) if deb - 5 <= r["debut_video"] <= fin]
-    return min(cands, key=lambda r: abs(r["debut_video"] - deb - 2)) if cands else None
+    # l'heure DiscIQ (« debut_video », nom historique) tombe vers la fin du point
+    cands = [r for r in d.get("resume_points", []) if deb <= r["debut_video"] <= fin + 8]
+    return min(cands, key=lambda r: abs(r["debut_video"] - (fin - APRES_FIN))) if cands else None

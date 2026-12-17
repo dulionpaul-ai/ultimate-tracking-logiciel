@@ -495,7 +495,7 @@ const vPoints=async()=>{
   $('omsg').className='muted';$('omsg').textContent='Choisis le fichier .json exporté de DiscIQ Coach (la fenêtre peut s\'ouvrir derrière le navigateur)…';
   try{const r=await api(`seance/${sid()}/disciq`,{});if(r.annule){$('omsg').textContent='';return}
    R=await api(`seance/${sid()}/points`);P=R.points;D=R.disciq||[];dessinePts();S.etapes.points=true;
-   $('omsg').className='ok';$('omsg').textContent=`✓ ${r.match}, score ${r.score} : ${r.points} point(s) importé(s)`+(r.hors_analyse?` (${r.hors_analyse} hors de la partie déjà analysée)`:'')+'. Vérifie les heures puis enregistre.'}
+   $('omsg').className='ok';$('omsg').textContent=`✓ ${r.match}, score ${r.score} : ${r.points} point(s) importé(s)`+(r.hors_analyse?` (${r.hors_analyse} hors de la partie déjà analysée)`:'')+(r.pulls_trouves!==undefined?`, dont ${r.pulls_trouves} calé(s) sur le pull vu dans la vidéo`:'')+'. Vérifie quelques points puis enregistre.'}
   catch(e){$('omsg').className='erreur';$('omsg').textContent=e.message}};
  $('prop').onclick=async()=>{await api(`seance/${sid()}/points/proposer`,{});veille('points','p',t=>{if(t.etat==='fini'){P=t.resultat;dessinePts();$('omsg').textContent='Vérifie puis enregistre.'}})};
  $('aj').onclick=()=>{const d=P&&P.length?P[P.length-1].fin+5:0;(P=P||[]).push({debut:d,fin:Math.min(S.infos.duree,d+60)});dessinePts()};
