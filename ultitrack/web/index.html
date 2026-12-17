@@ -143,11 +143,12 @@ const hms=s=>{s=+s;const m=Math.floor(s/60);return m?`${m}:${(s-60*m).toFixed(1)
 const sec=t=>{t=String(t).trim().replace(',','.');const p=t.split(':').map(Number);return p.length>1?p[0]*60+p[1]:p[0]};
 
 // Suivre une tâche de fond : barre + message ; « fin » seulement quand elle se termine sous nos yeux
+let avG=null;            // jauge d'ensemble (plusieurs calculs à la suite) : reçoit l'avancement du calcul en cours
 const veille=(suffixe,zone,fin)=>{clearInterval(suivi);let vu=false;
  const tick=async()=>{let L;try{L=await api('taches?seance='+sid())}catch(e){return}
   const t=L.find(x=>x.cle.endsWith('/'+suffixe)),bar=$(zone+'bar'),msg=$(zone+'msg');
   if(!bar||!t){if(!bar)clearInterval(suivi);return}
-  bar.style.width=(t.avancement*100)+'%';
+  bar.style.width=(t.avancement*100)+'%';if(avG)avG(t.avancement);
   msg.innerHTML=esc(t.message)+(t.reste_s!=null?` · encore environ ${duree(t.reste_s)}`:'');msg.className=t.etat==='erreur'?'erreur':'muted';
   if(t.etat==='en cours'){vu=true;return}
   clearInterval(suivi);if(vu&&fin)fin(t)};
@@ -539,16 +540,24 @@ const vSuivi=async()=>{
  const manque=P.map((_,k)=>k).filter(k=>!E[k]['suivi.json']);
  $('sec').innerHTML=`<h2>Qui est qui</h2>
  <p>Le logiciel suit les joueurs de chaque point (quelques secondes par point), puis tu ouvres « Qui est qui » pour donner les noms et corriger. Tes corrections sont gardées si tu recalcules.</p>
- <div class="row"><button id="tous" class="primary">${manque.length?(manque.length===P.length?'Calculer le suivi de tous les points':`Calculer les ${manque.length} suivis manquants`):'Recalculer tous les suivis'}</button><span id="gmsg2" class="muted"></span></div>${barre('g')}
+ <div class="row"><button id="tous" class="primary">${manque.length?(manque.length===P.length?'Calculer le suivi de tous les points':`Calculer les ${manque.length} suivis manquants`):'Recalculer tous les suivis'}</button></div>
+ <div id="jauges" hidden><div id="ens"><p class="muted" style="margin:6px 0 0"><b>Ensemble</b> · <span id="Gtxt"></span></p><div class="barre"><i id="Gbar"></i></div></div>
+ <p class="muted" style="margin:6px 0 0"><b id="gmsg2"></b></p>${barre('g')}</div>
  <div class="ptsc" id="lsuivi">${P.map((p,k)=>`<div class="ptc"><div><div class="ptl"><b>Point ${k+1}</b><span class="muted">${hms(p.debut)} → ${hms(p.fin)}</span><span class="muted" id="et${k}">${E[k]['suivi.json']?'✓ suivi fait':'suivi à calculer'}</span>
   <button data-s="${k}" class="bvoir" title="${E[k]['suivi.json']?'Recalculer le suivi':'Calculer le suivi'}">${E[k]['suivi.json']?'↻':'Calculer'}</button>${E[k]['suivi.json']?`<button class="primary" data-q="${k}">Qui est qui</button>`:''}</div>
   ${D[k]?`<div class="ptl"><span class="dq" title="${esc(D[k].joueurs.join(', '))}">${esc(D[k].joueurs.join(', '))}</span></div>`:''}</div></div>`).join('')}</div>`;
  {const L=$('lsuivi'),cols=Math.max(1,Math.floor((L.clientWidth+18)/(430+18)));L.style.gridTemplateRows=`repeat(${Math.ceil(P.length/cols)},auto)`}
- const calc=k=>new Promise(async ok=>{$('et'+k).textContent='⏳ en cours…';await api(`seance/${sid()}/point/${k}/suivi`,{});veille('suivi_'+k,'g',t=>{$('et'+k).textContent=t&&t.etat==='erreur'?'⚠ erreur':'✓ suivi fait';ok(t)})});
- $('sec').querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{b.disabled=true;$('tous').disabled=true;$('gmsg2').textContent=`Point ${+b.dataset.s+1}`;await calc(+b.dataset.s);recharger()});
+ const calc=k=>new Promise(async ok=>{$('jauges').hidden=false;$('et'+k).textContent='⏳ en cours…';await api(`seance/${sid()}/point/${k}/suivi`,{});veille('suivi_'+k,'g',t=>{$('et'+k).textContent=t&&t.etat==='erreur'?'⚠ erreur':'✓ suivi fait';ok(t)})});
+ $('sec').querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{b.disabled=true;$('tous').disabled=true;$('ens').hidden=true;$('gmsg2').textContent=`Point ${+b.dataset.s+1}`;await calc(+b.dataset.s);recharger()});
  $('sec').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>window.open(`/quiestqui.html?seance=${sid()}&point=${b.dataset.q}`,'_blank'));
- $('tous').onclick=async()=>{$('tous').disabled=true;const L=manque.length?manque:P.map((_,k)=>k);
-  for(let i=0;i<L.length;i++){$('gmsg2').textContent=`Point ${L[i]+1} (${i+1} sur ${L.length})`;await calc(L[i])}recharger()}};
+ $('tous').onclick=async()=>{$('tous').disabled=true;$('ens').hidden=false;const L=manque.length?manque:P.map((_,k)=>k);
+  // jauge d'ensemble : chaque point pèse selon sa durée
+  const W=L.map(k=>Math.max(1,P[k].fin-P[k].debut)),tot=W.reduce((a,b)=>a+b,0),t0=Date.now();let fait=0;
+  for(let i=0;i<L.length;i++){$('gmsg2').textContent=`Point ${L[i]+1}`;
+   avG=a=>{const f=(fait+a*W[i])/tot,ec=(Date.now()-t0)/1000;$('Gbar').style.width=(100*f)+'%';
+    $('Gtxt').textContent=`point ${i+1} sur ${L.length} · ${Math.round(100*f)} %`+(f>0.03?` · encore environ ${duree(ec*(1-f)/f)}`:'')};
+   avG(0);await calc(L[i]);fait+=W[i]}
+  avG=null;recharger()}};
 
 // ——— 7. Exports ———
 const vExports=async()=>{
