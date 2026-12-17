@@ -525,12 +525,12 @@ const dessineJ=(focus)=>{const J=JV,G=J.groupes,ME=S.mon_equipe,N=G.filter(g=>g.
   <div class="gl"><span class="eq${g.equipe}">${g.equipe==='C'?'maillot clair':'maillot foncé'}</span><span class="muted">vu ${Math.round(g.duree)} s</span>
   <input data-n="${k}" autocomplete="off" value="${esc(g.nom==='—personne—'?'Personne':g.nom)}" placeholder="Qui est-ce ? (Entrée)" aria-label="Nom du groupe">
   ${g.idee&&!g.nom?`<button data-oui="${k}" class="primary">C'est ${esc(g.idee)} ?</button>`:''}
-  ${g.nom?'':`<button data-pers="${k}" title="Arbitre, public, remplaçant…">Personne</button>`}</div></div>`;
+  ${g.nom?'':`<button data-pers="${k}" title="Arbitre, public, remplaçant…">Personne</button>`}<button data-mel="${k}" title="Plusieurs personnes dans ce groupe : le logiciel le recoupe">Mélangé</button></div></div>`;
  const idx=g=>G.indexOf(g);
  const choixEq=`<div class="consigne"><b>Ton équipe joue en :</b> <button data-eq="C" class="${ME==='C'?'primary':''}">maillots clairs</button> <button data-eq="F" class="${ME==='F'?'primary':''}">maillots foncés</button>
   ${ME?`<span class="muted">Seuls tes joueurs sont à nommer.</span>${nbAdv||JADV?` <button id="jadv">${JADV?'Cacher les adversaires':`Nommer aussi les adversaires (${nbAdv} groupes)`}</button>`:''}`:'<span class="muted">Ainsi tu ne nommes que tes joueurs.</span>'}</div>`;
  $('sec').innerHTML=sous()+`<h2>Qui sont les joueurs ?</h2>${choixEq}
- <p>Chaque ligne de photos = une personne, d'après le logiciel. <b>Tape son nom et Entrée.</b> Le même nom sur deux groupes les réunit. Une photo qui n'est pas la bonne personne : clique dessus pour la retirer. « Personne » pour l'arbitre, le public…</p>
+ <p>Chaque ligne de photos = une personne, d'après le logiciel. <b>Tape son nom et Entrée.</b> Le même nom sur deux groupes les réunit. Plusieurs personnes dans un groupe : « Mélangé », il est recoupé. Une seule photo fausse : clique dessus pour la retirer. « Personne » pour l'arbitre, le public…</p>
  <div class="row"><b>${N.length} groupe(s) nommé(s) · ${aN.length} à nommer${ME&&!JADV?' dans ton équipe':''}</b><span class="muted">${J.noms.length} joueur(s) : ${esc(J.noms.join(', '))}</span>
  <button class="primary" id="jgo" style="margin-left:auto">${aN.length?'Lancer l\'analyse avec ces noms':'Lancer l\'analyse'}</button></div>
  <div class="grp">${vis.map(g=>carte(g,idx(g))).join('')||'<p class="muted">Tous les groupes sont nommés. Bravo !</p>'}</div>
@@ -554,6 +554,8 @@ const dessineJ=(focus)=>{const J=JV,G=J.groupes,ME=S.mon_equipe,N=G.filter(g=>g.
  sec.querySelectorAll('[data-n]').forEach(i=>{i.onfocus=()=>ouvre(i);i.oninput=()=>ouvre(i);i.onblur=()=>setTimeout(()=>menu.hidden=true,150)});
  sec.querySelectorAll('[data-oui]').forEach(b=>b.onclick=()=>nommer(+b.dataset.oui,G[+b.dataset.oui].idee));
  sec.querySelectorAll('[data-pers]').forEach(b=>b.onclick=()=>nommer(+b.dataset.pers,'Personne'));
+ sec.querySelectorAll('[data-mel]').forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent='Je recoupe…';
+  await api(`seance/${sid()}/joueurs/separer`,{cles:G[+b.dataset.mel].cles});const y=sec.scrollTop;JV=await api(`seance/${sid()}/joueurs`);dessineJ();$('sec').scrollTop=y});
  sec.querySelectorAll('[data-p]').forEach(sp=>sp.onclick=async()=>{const k=+sp.closest('[data-k]').dataset.k,g=G[k];
   if(!g.nom){const i=sp.closest('.gc').querySelector('input');i.focus();i.placeholder='Donne d\'abord son nom, puis clique les photos à retirer';return}
   const ret=sp.classList.contains('ret');

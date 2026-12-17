@@ -275,6 +275,8 @@ class Gestion(BaseHTTPRequestHandler):
                 if quoi == "nommer" and meth == "POST":
                     b = self.corps()
                     return regroupement.nommer(sid, b["cles"], (b.get("nom") or "").strip())
+                if quoi == "separer" and meth == "POST":
+                    return regroupement.separer(sid, self.corps()["cles"])
                 if quoi == "retirer" and meth == "POST":
                     b = self.corps()
                     return regroupement.retirer(sid, b["cle"], (b.get("nom") or "").strip())

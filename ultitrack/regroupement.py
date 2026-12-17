@@ -356,6 +356,24 @@ def lire_noms(sid):
     return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
 
 
+def lire_separations(sid):
+    f = seance.dossier(sid) / "regroupement" / "separations.json"
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else []
+
+
+def separer(sid, cles):
+    """« Ce groupe est mélangé » : on le recoupe plus finement."""
+    L = lire_separations(sid)
+    L.append(list(cles))
+    (_dossier(sid) / "separations.json").write_text(json.dumps(L), encoding="utf-8")
+    N = lire_noms(sid)                       # le nom donné au groupe mélangé ne vaut plus pour ses morceaux
+    for c in cles:
+        if N.get(c, "") and not N[c].startswith("!"):
+            N.pop(c)
+    ecrire_noms(sid, N)
+    return {"ok": True}
+
+
 def ecrire_noms(sid, N):
     (_dossier(sid) / "noms.json").write_text(json.dumps(N, ensure_ascii=False), encoding="utf-8")
 
@@ -366,6 +384,16 @@ def grouper(sid):
     M, D, interdit = B["M"], B["D"].copy(), B["interdit"].copy()
     n = len(M)
     N = lire_noms(sid)
+    # groupes déclarés « mélangés » : leurs morceaux paraissent deux fois moins semblables entre eux
+    # (à chaque clic), ce qui les recoupe en groupes plus stricts
+    ou = {m["cle"]: i for i, m in enumerate(M)}
+    douteux = set()                          # liens sûrs remis en question (à l'intérieur d'un groupe mélangé)
+    for L in lire_separations(sid):
+        I = [ou[c] for c in L if c in ou]
+        if len(I) > 1:
+            D[np.ix_(I, I)] *= 2.0
+            Is = set(I)
+            douteux |= {(i, j) for _, i, j in B["liens"] if i in Is and j in Is}
     nom = [N.get(m["cle"], "") for m in M]
     # règles venant des noms : même nom = même personne, noms différents (ou « pas lui ») = différents
     pos = {}
@@ -404,7 +432,8 @@ def grouper(sid):
                 parent[b] = a
                 membres[a] += membres.pop(b)
     for _, i, j in B["liens"]:
-        unir(i, j)
+        if (i, j) not in douteux:
+            unir(i, j)
     U = list(membres.values())
     k = len(U)
     if k == 1:

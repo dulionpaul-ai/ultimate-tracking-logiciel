@@ -1,4 +1,5 @@
 Nouveautés (la plus récente en haut ; une ligne « version : ce qui change »)
+1.0.6 : écran « Joueurs » : bouton « Mélangé » : un groupe qui contient plusieurs personnes est recoupé (re-cliquer pour recouper encore).
 1.0.5 : écran « Joueurs » : la liste des noms s’ouvre au clic (joueurs DiscIQ + noms déjà donnés), se filtre pendant la frappe ; « math » + Entrée = Mathieu ; un nom tapé à une majuscule ou un accent près reprend le nom existant (pas de doublon) ; photos qui restaient blanches (ancienne image gardée par le navigateur).
 1.0.4 : écran « Joueurs » : « Ton équipe joue en : maillots clairs / foncés » : tu ne nommes que tes joueurs (les adversaires restent de côté, un bouton pour les nommer aussi).
 1.0.3 : écran « Joueurs » : photos envoyées par petites planches (les cartes graphiques refusaient les très grandes images) ; seuls les 20 plus gros groupes s’affichent, les autres reçoivent « C’est … ? » après tes premiers noms.
