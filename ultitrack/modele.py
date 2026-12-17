@@ -45,7 +45,9 @@ class Camera:
         self.p = [float(v) for v in p]
         self.C = np.array(p[0:3], float)
         self.R = rot(p[3], p[4], p[5])
-        self.f, self.v0, self.k1, self.k2, self.u0 = p[6], p[7], p[8], p[9], u0
+        # 11e paramètre (facultatif) : décalage horizontal du centre de l'objectif (image recadrée)
+        self.f, self.v0, self.k1, self.k2 = p[6], p[7], p[8], p[9]
+        self.u0 = u0 + (float(p[10]) if len(p) > 10 else 0.0)
 
     def _dep(self, uv):
         c, a, s = self.corr

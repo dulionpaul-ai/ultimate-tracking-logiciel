@@ -60,6 +60,11 @@ def _ecart(P, cams, DET):
     return float(np.median(np.hypot(*(a - b).T)))
 
 
+def _onze(p):
+    """Les paramètres d'une caméra, avec le décalage du centre de l'objectif (0 s'il manque)."""
+    return list(p)[:11] + [0.0] * (11 - len(p))
+
+
 def affiner(tache, sid):
     s = seance.lire(sid)
     T, h0 = s["terrain"], float(s.get("hauteur_cam", 2.0))
@@ -71,8 +76,8 @@ def affiner(tache, sid):
     if any(len(DET[c]) == 0 for c in DET):
         raise ValueError("Il faut d'abord la détection des joueurs sur les deux caméras.")
     u0 = {c: CAL[c]["u0"] for c in CAL}
-    cams_de = lambda x: {"cam1": Camera(x[:10], u0["cam1"]), "cam2": Camera(x[10:], u0["cam2"])}
-    x0 = np.r_[CAL["cam1"]["p"], CAL["cam2"]["p"]]
+    cams_de = lambda x: {"cam1": Camera(x[:11], u0["cam1"]), "cam2": Camera(x[11:], u0["cam2"])}
+    x0 = np.r_[_onze(CAL["cam1"]["p"]), _onze(CAL["cam2"]["p"])]
     avant = {c: Camera.depuis(CAL[c]) for c in CAL}
     tache.progres(0.08, "Recherche des personnes vues par les deux caméras…")
     P = _apparier(avant, DET, T)
@@ -88,8 +93,8 @@ def affiner(tache, sid):
     PU = {c: np.where(np.isin(np.round(DET[c][:, 0] * 2) / 2, list(alig)))[0] for c in DET}
     rng = np.random.default_rng(0)
     # garde-fou : les caméras ne s'éloignent pas trop du calage de l'utilisateur (quelques mètres, quelques degrés)
-    ech = np.array([3, 3, 1, 0.3, 0.3, 0.15, 0, 300, 0.4, 0.4] * 2, float)
-    ech[6], ech[16] = 0.25 * x0[6], 0.25 * x0[16]
+    ech = np.array([3, 3, 1, 0.3, 0.3, 0.15, 0, 300, 0.4, 0.4, 100] * 2, float)
+    ech[6], ech[17] = 0.25 * x0[6], 0.25 * x0[17]
 
     def residus(x, paires):
         cams = cams_de(x)
@@ -134,7 +139,7 @@ def affiner(tache, sid):
         f = seance.fichier(sid, f"calage_{c}.json")
         shutil.copyfile(f, seance.fichier(sid, f"calage_{c}_avant_affinage.json"))
         d = dict(CAL[c])
-        d["p"] = [float(v) for v in x[10 * i:10 * i + 10]]
+        d["p"] = [float(v) for v in x[11 * i:11 * i + 11]]
         d.pop("correction", None)                                # la correction locale suivait l'ancien calage
         d["affinage"] = res
         d["qualite"] = "affiné avec les joueurs"

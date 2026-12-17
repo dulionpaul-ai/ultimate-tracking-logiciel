@@ -331,10 +331,12 @@ def recaler(largeur, hauteur_vue, p, base, ancres, epingles, terrain):
         r.append(x[5] * 300)                                  # caméra à peu près droite
         r += [(x[6] / e - OBJECTIF["f"]) / 40 * k_obj, (x[8] - OBJECTIF["k1"]) * 100 * k_obj,
               (x[9] - OBJECTIF["k2"]) * 100 * k_obj]
+        r.append(x[10] / e / 100 * k_obj)                     # centre de l'objectif : au milieu, sauf image recadrée
         return np.array(r)
 
-    lo = [-80, -80, 0.3, -1e3, -0.5, -0.3, 400 * e, -1.5 * hauteur_vue, -0.6, -0.6]
-    hi = [120, 100, 15, 1e3, 1.4, 0.3, 5000 * e, 2.5 * hauteur_vue, 1.2, 0.8]
+    lo = [-80, -80, 0.3, -1e3, -0.5, -0.3, 400 * e, -1.5 * hauteur_vue, -0.6, -0.6, -0.25 * largeur]
+    hi = [120, 100, 15, 1e3, 1.4, 0.3, 5000 * e, 2.5 * hauteur_vue, 1.2, 0.8, 0.25 * largeur]
+    p = list(p)[:11] + [0.0] * (11 - len(p))
     x0 = np.clip(np.array(p, float), np.array(lo) + 1e-6, np.array(hi) - 1e-6)
     r = least_squares(res, x0, loss="soft_l1", f_scale=10, bounds=(lo, hi), max_nfev=300)
     if len(W) >= 4 and (len(W) > 4 or np.median(np.abs(r.fun[:2 * len(W)])) > 15):
@@ -346,7 +348,7 @@ def recaler(largeur, hauteur_vue, p, base, ancres, epingles, terrain):
             a_ = rng.uniform(0, 2 * np.pi)
             C = ctr + rng.uniform(6, 30) * np.array([np.cos(a_), np.sin(a_)])
             hh = rng.uniform(1, 5)
-            y0 = depart(largeur, hauteur_vue, C, ctr, hh)
+            y0 = depart(largeur, hauteur_vue, C, ctr, hh) + [0.0]
             y0 = np.clip(y0, np.array(lo) + 1e-6, np.array(hi) - 1e-6)
             try:
                 r2 = least_squares(res, y0, loss="soft_l1", f_scale=10, bounds=(lo, hi), max_nfev=150)

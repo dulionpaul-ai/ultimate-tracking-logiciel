@@ -1,4 +1,5 @@
 Nouveautés (la plus récente en haut ; une ligne « version : ce qui change »)
+0.9.1 : calage : le logiciel tient compte d’une image recadrée (centre de l’objectif décalé) : sur la vue 2 du match contre Saône X, la grille passe enfin par les plots (elle était fausse de 4 m au fond). Les mises à jour ne sont plus vérifiées en continu.
 0.9.0 : nouveau bouton « Affiner le calage avec les joueurs » (étape Détection) : sur le match contre Saône X, l’écart entre les deux caméras passe de 1,6 m à 0,45 m ; tu vérifies le quadrillage et tu gardes ou non. Le suivi ne refuse plus les points où un joueur est caché au départ ou où une équipe attend sur sa ligne ; pulls trouvés sur les 14 points.
 0.8.9 : étape Qui est qui : un gros bouton en haut calcule tous les suivis d’un coup (seulement ceux qui manquent) ; points en colonnes comme à l’étape Points.
 0.8.8 : import DiscIQ : le pull est maintenant trouvé sur les 14 points du match contre Saône X (corrige un bug d’arrondi et cherche depuis la fin du point précédent) ; les mises à jour ne sont vérifiées qu’à l’ouverture.
