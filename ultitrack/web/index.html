@@ -64,7 +64,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sel);outline-of
 .reps h3{font-size:14px;margin:8px 0 2px;color:var(--mute)}
 .pts{display:grid;gap:8px;margin:10px 0}
 .pt{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--rule);border-radius:8px;padding:8px 10px}
-.pt img{width:200px;border-radius:6px}
+.pt img{width:200px;border-radius:6px}.pt img.voirpt{cursor:pointer}
+.vision{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:50}.vbox{background:var(--pane,#fff);border-radius:10px;padding:10px 14px;width:min(96vw,calc((100vh - 270px)*16/9 + 28px))}.vbox img{width:100%;display:block;border-radius:6px;background:#000;aspect-ratio:16/9;object-fit:contain}.vbox .row{margin:6px 0}
 .pt input{width:90px}
 .pt .barre{margin:2px 0}
 .bon{color:var(--grass);font-weight:700}.moyen{color:#d08a00;font-weight:700}.mauvais{color:var(--warn);font-weight:700}
@@ -457,13 +458,34 @@ const vPoints=async()=>{
  if(!S.etapes.calage||!S.etapes.detection){$('sec').innerHTML='<p>Il faut d\'abord le calage des deux caméras et la détection.</p>';return}
  let R=await api(`seance/${sid()}/points`),P=R.points,D=R.disciq||[];
  const infoD=d=>d?`<span class="dq" title="${d.joueurs.join(', ')}">DiscIQ n°${d.numero} · ${d.attaque?'attaque':'défense'} · ${d.gagnant==='nous'?'gagné':'perdu'}</span>`:'';
- const dessinePts=()=>{$('liste').innerHTML=(P||[]).map((p,j)=>`<div class="pt"><b>Point ${j+1}</b>${infoD(D[j])}<img loading="lazy" src="/api/seance/${sid()}/image?t=${p.debut}&l=400" alt="Début du point ${j+1}">
+ const dessinePts=()=>{$('liste').innerHTML=(P||[]).map((p,j)=>`<div class="pt"><b>Point ${j+1}</b>${infoD(D[j])}<img loading="lazy" class="voirpt" data-v="${j}" title="Voir la vidéo de ce point" src="/api/seance/${sid()}/image?t=${p.debut}&l=400" alt="Début du point ${j+1}"><button data-v="${j}">▶ Voir</button>
   <label>début <input data-d="${j}" value="${hms(p.debut)}"></label><label>fin <input data-f="${j}" value="${hms(p.fin)}"></label><span class="muted">${duree(p.fin-p.debut)}</span><button data-x="${j}">Supprimer</button></div>`).join('')||'<p class="muted">Aucun point pour l\'instant.</p>';
   $('liste').querySelectorAll('[data-d]').forEach(e=>e.onchange=()=>{P[+e.dataset.d].debut=sec(e.value);dessinePts()});
   $('liste').querySelectorAll('[data-f]').forEach(e=>e.onchange=()=>{P[+e.dataset.f].fin=sec(e.value);dessinePts()});
-  $('liste').querySelectorAll('[data-x]').forEach(e=>e.onclick=()=>{P.splice(+e.dataset.x,1);D.splice(+e.dataset.x,1);dessinePts()})};
+  $('liste').querySelectorAll('[data-x]').forEach(e=>e.onclick=()=>{P.splice(+e.dataset.x,1);D.splice(+e.dataset.x,1);dessinePts()});
+  $('liste').querySelectorAll('[data-v]').forEach(e=>e.onclick=()=>visionneuse(+e.dataset.v))};
+ // visionneuse : la vidéo autour d'un point, pour placer le début et la fin au bon moment
+ const visionneuse=j=>{let t=P[j].debut-3,lect=false,minu=null,charge=false;const fen=document.createElement('div');fen.className='vision';
+  fen.innerHTML=`<div class="vbox"><div class="row" style="justify-content:space-between"><b id="vt"></b><button id="vx">Fermer ✕</button></div>
+  <img id="vi" alt="Vidéo du point"><div class="row" style="justify-content:center"><button data-d="-10">−10 s</button><button data-d="-1">−1 s</button><button data-d="-0.2">◀ image</button><button id="vl" class="primary">▶ Lecture</button><button data-d="0.2">image ▶</button><button data-d="1">+1 s</button><button data-d="10">+10 s</button></div>
+  <input type="range" id="vr" style="width:100%"><div class="row" style="justify-content:center"><button id="vd">⏮ Aller au début</button><button id="vD" class="primary">Le point commence ici</button><button id="vF" class="primary">Le point finit ici</button><button id="vf">Aller à la fin ⏭</button></div></div>`;
+  document.body.appendChild(fen);const q=id=>fen.querySelector('#'+id);const r=q('vr');
+  const bornes=()=>{const a=Math.max(0,P[j].debut-30),b=Math.min(S.infos.duree,P[j].fin+30);r.min=a;r.max=b;r.step=0.2};
+  const montre=()=>{t=Math.max(+r.min,Math.min(+r.max,t));r.value=t;q('vt').textContent=`Point ${j+1} · ${hms(t)} · début ${hms(P[j].debut)} · fin ${hms(P[j].fin)}`+(t<P[j].debut?' · avant le point':t>P[j].fin?' · après le point':'');
+   if(charge)return;charge=true;const im=new Image();im.onload=im.onerror=()=>{q('vi').src=im.src;charge=false};im.src=`/api/seance/${sid()}/image?t=${t.toFixed(2)}&l=1280`};
+  const stop=()=>{lect=false;clearInterval(minu);q('vl').textContent='▶ Lecture'};
+  q('vl').onclick=()=>{if(lect){stop();return}lect=true;q('vl').textContent='⏸ Pause';minu=setInterval(()=>{if(!charge){t+=0.2;if(t>=+r.max)stop();montre()}},200)};
+  fen.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{stop();t+=+b.dataset.d;montre()});
+  r.oninput=()=>{stop();t=+r.value;montre()};
+  q('vd').onclick=()=>{stop();t=P[j].debut;montre()};q('vf').onclick=()=>{stop();t=P[j].fin;montre()};
+  q('vD').onclick=()=>{if(t>=P[j].fin-2){alert('Le début doit être avant la fin');return}P[j].debut=Math.round(t*10)/10;bornes();montre();dessinePts()};
+  q('vF').onclick=()=>{if(t<=P[j].debut+2){alert('La fin doit être après le début');return}P[j].fin=Math.round(t*10)/10;bornes();montre();dessinePts()};
+  const fermer=()=>{stop();fen.remove();document.removeEventListener('keydown',clav)};
+  const clav=e=>{if(e.key==='Escape')fermer();else if(e.key===' '){e.preventDefault();q('vl').click()}else if(e.key==='ArrowRight'){stop();t+=e.shiftKey?1:0.2;montre()}else if(e.key==='ArrowLeft'){stop();t-=e.shiftKey?1:0.2;montre()}};
+  document.addEventListener('keydown',clav);q('vx').onclick=fermer;fen.onclick=e=>{if(e.target===fen)fermer()};
+  bornes();montre()};
  $('sec').innerHTML=`<h2>Les points</h2>
- <p>Un point commence quand les deux équipes sont alignées sur leur ligne de fond (le tir d'engagement) et finit avec le point marqué. Le logiciel les cherche tout seul ; corrige les heures si besoin (format minutes:secondes, ex. 12:05.5).</p>
+ <p>Un point commence quand les deux équipes sont alignées sur leur ligne de fond (le tir d'engagement) et finit avec le point marqué. Le logiciel les cherche tout seul (ou les prend dans DiscIQ). Clique sur une image pour voir la vidéo et placer le début et la fin au bon moment.</p>
  <div class="row"><button id="dq">Importer de DiscIQ Coach</button><button id="prop">Trouver les points automatiquement</button><button id="aj">Ajouter un point</button></div>${barre('p')}
  <div class="pts" id="liste"></div>
  <div class="row"><button class="primary" id="ok">Enregistrer les points</button><span id="omsg" class="muted"></span></div>`;
