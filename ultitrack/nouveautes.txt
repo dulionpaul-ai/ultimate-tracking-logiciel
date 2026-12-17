@@ -1,4 +1,5 @@
 Nouveautés (la plus récente en haut ; une ligne « version : ce qui change »)
+0.8.3 : étape Points sans défilement : les points en colonnes compactes, par pages si le match est long.
 0.8.2 : import DiscIQ : les points tombent maintenant au bon moment (l’heure DiscIQ est vers la fin du point ; le début est calé sur le pull). Refais l’import pour en profiter.
 0.8.1 : étape Points : clique sur l’image d’un point pour voir la vidéo (lecture, image par image) et placer le début et la fin au bon moment.
 0.8.0 : import DiscIQ Coach (points découpés tout seuls, prénoms du point en boutons rapides) ; bouton « Deviner les noms » d’après l’apparence (short, jambes, chaussures).

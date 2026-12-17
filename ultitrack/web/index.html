@@ -63,6 +63,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--sel);outline-of
 .reps button.fait{background:light-dark(#e3f3e8,#173524)}
 .reps h3{font-size:14px;margin:8px 0 2px;color:var(--mute)}
 .pts{display:grid;gap:8px;margin:10px 0}
+.ptsc{display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));gap:6px;margin:8px 0}
+.ptc{display:flex;gap:8px;align-items:center;border:1px solid var(--rule);border-radius:8px;padding:5px 7px}
+.ptc img{width:96px;border-radius:5px;cursor:pointer;aspect-ratio:16/9;object-fit:cover;background:#0002}.ptc>div{display:grid;gap:3px;min-width:0}
+.ptl{display:flex;gap:5px;align-items:center;flex-wrap:nowrap}.ptsc .ptc input{width:70px;padding:1px 5px;min-height:26px;height:26px}.ptsc .ptc button{padding:0 9px;min-height:26px;height:26px}.ptc .dq{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pt{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--rule);border-radius:8px;padding:8px 10px}
 .pt img{width:200px;border-radius:6px}.pt img.voirpt{cursor:pointer}
 .vision{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:50}.vbox{background:var(--pane,#fff);border-radius:10px;padding:10px 14px;width:min(96vw,calc((100vh - 270px)*16/9 + 28px))}.vbox img{width:100%;display:block;border-radius:6px;background:#000;aspect-ratio:16/9;object-fit:contain}.vbox .row{margin:6px 0}
@@ -458,8 +462,17 @@ const vPoints=async()=>{
  if(!S.etapes.calage||!S.etapes.detection){$('sec').innerHTML='<p>Il faut d\'abord le calage des deux caméras et la détection.</p>';return}
  let R=await api(`seance/${sid()}/points`),P=R.points,D=R.disciq||[];
  const infoD=d=>d?`<span class="dq" title="${d.joueurs.join(', ')}">DiscIQ n°${d.numero} · ${d.attaque?'attaque':'défense'} · ${d.gagnant==='nous'?'gagné':'perdu'}</span>`:'';
- const dessinePts=()=>{$('liste').innerHTML=(P||[]).map((p,j)=>`<div class="pt"><b>Point ${j+1}</b>${infoD(D[j])}<img loading="lazy" class="voirpt" data-v="${j}" title="Voir la vidéo de ce point" src="/api/seance/${sid()}/image?t=${p.debut}&l=400" alt="Début du point ${j+1}"><button data-v="${j}">▶ Voir</button>
-  <label>début <input data-d="${j}" value="${hms(p.debut)}"></label><label>fin <input data-f="${j}" value="${hms(p.fin)}"></label><span class="muted">${duree(p.fin-p.debut)}</span><button data-x="${j}">Supprimer</button></div>`).join('')||'<p class="muted">Aucun point pour l\'instant.</p>';
+ let page=0,PARPAGE=12;
+ const dessinePts=()=>{const n=(P||[]).length,np=Math.max(1,Math.ceil(n/PARPAGE));page=Math.min(page,np-1);const a=page*PARPAGE;
+  $('liste').innerHTML=(P||[]).slice(a,a+PARPAGE).map((p,i)=>{const j=a+i;return `<div class="ptc"><img loading="lazy" class="voirpt" data-v="${j}" title="Voir la vidéo de ce point" src="/api/seance/${sid()}/image?t=${p.debut}&l=320" alt="Début du point ${j+1}">
+  <div><div class="ptl"><b>Point ${j+1}</b>${infoD(D[j])}</div>
+  <div class="ptl"><input data-d="${j}" value="${hms(p.debut)}" title="Début" aria-label="Début du point ${j+1}">→<input data-f="${j}" value="${hms(p.fin)}" title="Fin" aria-label="Fin du point ${j+1}"><span class="muted">${duree(p.fin-p.debut)}</span><button data-v="${j}">▶ Voir</button><button data-x="${j}" title="Supprimer ce point" aria-label="Supprimer le point ${j+1}">✕</button></div></div></div>`}).join('')||'<p class="muted">Aucun point pour l\'instant.</p>';
+  $('pages').innerHTML=np>1?`<button id="pp" ${page?'':'disabled'}>◀</button><span class="muted">points ${a+1} à ${Math.min(n,a+PARPAGE)} sur ${n}</span><button id="ps" ${page<np-1?'':'disabled'}>▶</button>`:'';
+  if($('pp'))$('pp').onclick=()=>{page--;dessinePts()};if($('ps'))$('ps').onclick=()=>{page++;dessinePts()};
+  // autant de points par page que l'écran en montre sans défiler
+  const L=$('liste'),c=L.querySelector('.ptc');if(c){const cols=getComputedStyle(L).gridTemplateColumns.split(' ').length,hc=c.offsetHeight+6,
+   sec=$('sec'),apres=L.nextElementSibling.offsetHeight+30,place=Math.min(sec.getBoundingClientRect().bottom,document.documentElement.clientHeight)-18-L.getBoundingClientRect().top-apres,
+   pp=Math.max(cols,cols*Math.floor(place/hc));if(pp!==PARPAGE){page=Math.floor(page*PARPAGE/pp);PARPAGE=pp;dessinePts();return}}
   $('liste').querySelectorAll('[data-d]').forEach(e=>e.onchange=()=>{P[+e.dataset.d].debut=sec(e.value);dessinePts()});
   $('liste').querySelectorAll('[data-f]').forEach(e=>e.onchange=()=>{P[+e.dataset.f].fin=sec(e.value);dessinePts()});
   $('liste').querySelectorAll('[data-x]').forEach(e=>e.onclick=()=>{P.splice(+e.dataset.x,1);D.splice(+e.dataset.x,1);dessinePts()});
@@ -485,10 +498,10 @@ const vPoints=async()=>{
   document.addEventListener('keydown',clav);q('vx').onclick=fermer;fen.onclick=e=>{if(e.target===fen)fermer()};
   bornes();montre()};
  $('sec').innerHTML=`<h2>Les points</h2>
- <p>Un point commence quand les deux équipes sont alignées sur leur ligne de fond (le tir d'engagement) et finit avec le point marqué. Le logiciel les cherche tout seul (ou les prend dans DiscIQ). Clique sur une image pour voir la vidéo et placer le début et la fin au bon moment.</p>
+ <p>Un point commence au pull (les joueurs quittent leur alignement sur leur ligne d'en-but) et finit avec le point marqué. Le logiciel les cherche tout seul (ou les prend dans DiscIQ). Clique sur une image pour voir la vidéo et placer le début et la fin au bon moment.</p>
  <div class="row"><button id="dq">Importer de DiscIQ Coach</button><button id="prop">Trouver les points automatiquement</button><button id="aj">Ajouter un point</button></div>${barre('p')}
- <div class="pts" id="liste"></div>
- <div class="row"><button class="primary" id="ok">Enregistrer les points</button><span id="omsg" class="muted"></span></div>`;
+ <div class="ptsc" id="liste"></div>
+ <div class="row"><button class="primary" id="ok">Enregistrer les points</button><span id="pages" class="row" style="margin:0"></span><span id="omsg" class="muted"></span></div>`;
  dessinePts();
  $('dq').onclick=async()=>{
   if(P&&P.length&&!confirm('Remplacer les points actuels par ceux de DiscIQ ? Les noms déjà donnés dans « Qui est qui » peuvent ne plus correspondre.'))return;
