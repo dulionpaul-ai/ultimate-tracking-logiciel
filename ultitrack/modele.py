@@ -16,14 +16,50 @@ def rot(cap, incl, roulis):
     return Rr @ Rp @ B @ Rz.T                                  # monde → caméra
 
 
+def correction_locale(src, cible, sigma, seuil=0.0, lam=1e-6):
+    """Petite déformation de l'image qui amène exactement chaque point src (pixels) sur sa cible,
+    et s'efface en s'éloignant (cloches de largeur sigma). Renvoie {centres, coefs, sigma} ou None."""
+    src, cible = np.asarray(src, float).reshape(-1, 2), np.asarray(cible, float).reshape(-1, 2)
+    if not len(src):
+        return None
+    d2 = ((src[:, None, :] - src[None, :, :]) ** 2).sum(-1)
+    r = cible - src
+    n = np.linalg.norm(r, axis=1, keepdims=True)
+    r = r * np.clip(1 - seuil / np.maximum(n, 1e-9), 0, 1)     # les petits écarts (imprécision du geste) sont ignorés
+    phi = np.exp(-d2 / (2 * sigma ** 2)) + lam * np.eye(len(src))
+    a = np.linalg.solve(phi, r)
+    return {"centres": src.round(2).tolist(), "coefs": a.round(3).tolist(), "sigma": float(sigma)}
+
+
 class Camera:
-    def __init__(self, p, u0):
+    @classmethod
+    def depuis(cls, d):
+        """Caméra d'un fichier de calage (avec sa correction locale s'il y en a une)."""
+        return cls(d["p"], d["u0"], d.get("correction"))
+
+    def __init__(self, p, u0, correction=None):
+        self.corr = None
+        if correction:
+            self.corr = (np.array(correction["centres"], float).reshape(-1, 2),
+                         np.array(correction["coefs"], float).reshape(-1, 2), float(correction["sigma"]))
         self.p = [float(v) for v in p]
         self.C = np.array(p[0:3], float)
         self.R = rot(p[3], p[4], p[5])
         self.f, self.v0, self.k1, self.k2, self.u0 = p[6], p[7], p[8], p[9], u0
 
+    def _dep(self, uv):
+        c, a, s = self.corr
+        d2 = ((uv[:, None, :] - c[None, :, :]) ** 2).sum(-1)
+        return np.exp(-d2 / (2 * s ** 2)) @ a
+
     def sol_vers_pixel(self, g):
+        uv = self._modele_vers_pixel(g)
+        if self.corr is not None:
+            ok = np.all(np.isfinite(uv), 1)
+            uv[ok] = uv[ok] + self._dep(uv[ok])
+        return uv
+
+    def _modele_vers_pixel(self, g):
         g = np.asarray(g, float).reshape(-1, 2)
         c = (np.c_[g, np.zeros(len(g))] - self.C) @ self.R.T
         r = np.hypot(c[:, 0], c[:, 1])
@@ -36,6 +72,11 @@ class Camera:
 
     def pixel_vers_sol(self, uv):
         uv = np.asarray(uv, float).reshape(-1, 2)
+        if self.corr is not None:                               # on retire la correction locale (point fixe)
+            q = uv.copy()
+            for _ in range(8):
+                q = uv - self._dep(q)
+            uv = q
         x = (uv[:, 0] - self.u0) / self.f
         y = (uv[:, 1] - self.v0) / self.f
         td = np.hypot(x, y)

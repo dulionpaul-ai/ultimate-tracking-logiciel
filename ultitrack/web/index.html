@@ -314,8 +314,10 @@ const vCalageMain=async()=>{
  if(!CM[cam]){const m=res&&res.main;
   if(m)CM[cam]={etape:'grille',base:m.base,ancres:m.ancres,epingles:m.epingles,p:res.p,hist:[]};
   else if(res){const p=res.p;CM[cam]={etape:'grille',base:{camera:[p[0],p[1]],vise:[p[0]+15*Math.cos(p[3]),p[1]+15*Math.sin(p[3])],h:p[2]},ancres:[],epingles:[],p,hist:[]}}
-  else CM[cam]={etape:'plan',base:{camera:null,vise:null,h:C.hauteur_cam||2},ancres:[],epingles:[],p:null,hist:[]}}
- const M=CM[cam],nomCam=cam==='cam1'?'caméra 1 (vue du haut)':'caméra 2 (vue du bas)';
+  else CM[cam]={etape:'neuf',base:null,ancres:[],epingles:[],p:null,hist:[]}}
+ const M=CM[cam];
+ if(M.etape==='neuf'){try{const r=await api(`seance/${sid()}/calage/${cam}/main`,{op:'defaut'});M.base=r.base;M.p=r.p;M.d=r;M.etape='grille'}catch(err){$('sec').innerHTML=`<p class="erreur">${esc(err.message)}</p>`;return}}
+ const nomCam=cam==='cam1'?'caméra 1 (vue du haut)':'caméra 2 (vue du bas)';
  const urlVue=l=>`/api/seance/${sid()}/vue?cam=${cam}&t=${calT}&l=${l}`;
  const reglages=`<details class="muted"><summary>Réglages</summary><div class="row">
   <button id="c1">Caméra 1</button><button id="c2">Caméra 2</button>
@@ -328,6 +330,7 @@ const vCalageMain=async()=>{
  const L=T.longueur,l=T.largeur,eb=T.en_but;
  // ——— écran 1 : le plan ———
  if(M.etape==='plan'){
+  if(!M.base)M.base={camera:null,vise:null,h:C.hauteur_cam||2};
   const B=M.base,mg=15,vb=`${-mg} ${-mg} ${L+2*mg} ${l+2*mg}`,sy=Y=>l-Y;     // côté caméras (Y=0) en bas
   const etapePlan=!B.camera?0:!B.vise?1:2;
   const consigne=[`<small>${nomCam} · 1/2</small>Clique sur le plan l'endroit où est posée la ${cam==='cam1'?'caméra 1':'caméra 2'}<em>Le terrain est au milieu ; le trépied est en général en dehors, sur le côté. Aide-toi de l'image à droite.</em>`,
@@ -373,21 +376,23 @@ const vCalageMain=async()=>{
   <rect x="${-mx}" y="${-my}" width="${Wv+2*mx}" height="${hv+2*my}" fill="#9aa59f"/>
   <image id="im" href="${urlVue(1600)}" x="0" y="0" width="${Wv}" height="${hv}" preserveAspectRatio="none"/>
   <g id="gr"></g></svg></div>
- <div class="row"><button class="primary" id="bon">${cam==='cam1'?'C\'est bon, caméra 2':'C\'est bon, suivant'}</button><button id="an">Annuler le dernier geste</button><button id="replan">Replacer la caméra sur le plan</button><span id="cmsg" class="muted"></span></div>
+ <div class="row"><button class="primary" id="bon">${cam==='cam1'?'C\'est bon, caméra 2':'C\'est bon, suivant'}</button><button id="an">Annuler le dernier geste</button><button id="replan">Aide : placer la caméra sur le plan</button><button id="raz2">Tout recommencer</button><span id="cmsg" class="muted"></span></div>
  ${reglages}<div class="loupe" id="lp"></div>`;
  communs();
  const sv=$('sv'),gr=$('gr'),lp=$('lp');
- const cons=()=>{const k=n();$('cons').innerHTML=k===0?`<small>${nomCam} · 2/2</small>Fais glisser les ronds blancs sur les vrais croisements de lignes<em>Le quadrillage suit à chaque geste. Les ronds dans la marge grise sont hors de l'image : laisse-les.</em>`
-  :k<3?`<small>${nomCam} · 2/2 · ${k} repère${k>1?'s':''} posé${k>1?'s':''}</small>Continue : pose au moins 3 repères, bien répartis<em>Un croisement à placer ? Fais glisser son rond. Une ligne qui ne colle pas ? Attrape-la et pose-la sur la vraie. Double-clic sur un repère pour l'enlever.</em>`
-  :`<small>${nomCam} · 2/2 · ${k} repères posés</small>Le quadrillage colle aux lignes du terrain ?<em>Si une ligne s'écarte encore (surtout sur les bords), attrape-la et pose-la sur la vraie. Sinon : « C'est bon ».</em>`};
+ const cons=()=>{const k=n(),nc=M.ancres.filter(a=>estCoin(a)).length;$('cons').innerHTML=k<4&&nc<4?`<small>${nomCam} · ${k} repère${k>1?'s':''} posé${k>1?'s':''}</small>Commence par les gros ronds : fais-les glisser sur les vrais croisements de lignes<em>Les coins et les débuts de zone. Ceux qui sont hors de l'image : pose-les dans la marge grise, là où ils seraient. Le quadrillage suit à chaque geste.</em>`
+  :`<small>${nomCam} · ${k} repères posés</small>Le quadrillage colle aux lignes du terrain ?<em>Là où ça s'écarte, fais glisser un petit rond (un point tous les 5 m) ou attrape la ligne et pose-la sur la vraie : chaque point reste où tu le poses. Double-clic sur un repère pour l'enlever. Sinon : « C'est bon ».</em>`};
+ const estCoin=a=>(M.d&&M.d.poignees||[]).some(q=>q.coin&&q.X===a.X&&q.Y===a.Y);
  const coul=(a,v)=>a==='X'&&v===L/2?'#ff3030':'#ff40ff';
  const trace=()=>{const d=M.d;if(!d){gr.innerHTML='';return}let s='';
   const pl=(pts,c,w,extra='')=>`<polyline points="${pts.map(q=>q.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${extra}/>`;
   d.grille.forEach(t=>s+=pl(t,'#ffd400',ep*.35,'opacity=".75"'));
   d.lignes.forEach(q=>q.traits.forEach(t=>{s+=pl(t,coul(q.axe,q.val),ep*.9);s+=pl(t,'transparent',ep*7,`class="prise" data-axe="${q.axe}" data-val="${q.val}" style="cursor:grab"`)}));
   M.epingles.forEach((q,j)=>s+=`<rect class="epi" data-j="${j}" x="${q.u-ep*1.6}" y="${q.v-ep*1.6}" width="${ep*3.2}" height="${ep*3.2}" fill="#4fc3ff" stroke="#000" stroke-width="${ep*.4}" style="cursor:move"><title>Point posé sur une ligne (double-clic : l'enlever)</title></rect>`);
-  d.poignees.forEach(q=>{const a=M.ancres.find(x=>x.X===q.X&&x.Y===q.Y),u=a?a.u:q.u,v=a?a.v:q.v;
-   s+=`<circle class="poi" data-x="${q.X}" data-y="${q.Y}" cx="${u}" cy="${v}" r="${ep*2.6}" fill="${a?'#ffd400':'rgba(255,255,255,.25)'}" stroke="${a?'#000':'#fff'}" stroke-width="${ep*.7}" style="cursor:move"><title>${a?'Croisement placé (double-clic : l\'enlever)':'Croisement à placer'}</title></circle>`});
+  d.poignees.forEach(q=>{const a=M.ancres.find(x=>x.X===q.X&&x.Y===q.Y);let u=a?a.u:q.u,v=a?a.v:q.v;
+   const dehors=u<-mx||u>Wv+mx||v<-my||v>hv+my;u=Math.max(-mx+ep*3,Math.min(Wv+mx-ep*3,u));v=Math.max(-my+ep*3,Math.min(hv+my-ep*3,v));
+   const r=q.coin?ep*2.8:ep*1.7;
+   s+=`<circle class="poi" data-x="${q.X}" data-y="${q.Y}" cx="${u}" cy="${v}" r="${r}" fill="${a?'#ffd400':q.coin?'rgba(255,255,255,.35)':'rgba(255,255,255,.15)'}" stroke="${a?'#000':'#fff'}" stroke-width="${ep*(q.coin?.7:.45)}" ${dehors?`stroke-dasharray="${ep} ${ep}"`:''} style="cursor:move"><title>${a?'Point placé (double-clic : l\'enlever)':(q.coin?'Croisement':'Point de ligne')+` (${q.X} m, ${q.Y} m)`+(dehors?' — plus loin, hors de la marge':'')}</title></circle>`});
   gr.innerHTML=s;cons()};
  let ticket=0;
  const recaler=async()=>{const t=++ticket;$('cmsg').textContent='…';
@@ -395,7 +400,7 @@ const vCalageMain=async()=>{
    if(t!==ticket)return;M.p=r.p;M.d=r;trace();$('cmsg').textContent=`Caméra à ${String(r.camera.hauteur).replace('.',',')} m de haut`}
   catch(err){$('cmsg').textContent=err.message}};
  const memo=()=>M.hist.push(JSON.stringify({a:M.ancres,e:M.epingles,p:M.p}));
- if(!M.d){try{M.d=await api(`seance/${sid()}/calage/${cam}/main`,{op:'voir',base:M.base,p:M.p,ancres:[],epingles:[]})}catch(err){$('cmsg').textContent=err.message}}
+ if(!M.d){try{M.d=await api(`seance/${sid()}/calage/${cam}/main`,{op:'voir',base:M.base,p:M.p,ancres:M.ancres,epingles:M.epingles})}catch(err){$('cmsg').textContent=err.message}}
  trace();
  const vers=e=>{const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(sv.getScreenCTM().inverse());return [+q.x.toFixed(1),+q.y.toFixed(1)]};
  let gros=null;
@@ -423,6 +428,7 @@ const vCalageMain=async()=>{
   trace();recaler()});
  $('an').onclick=()=>{const h=M.hist.pop();if(!h)return;const o=JSON.parse(h);M.ancres=o.a;M.epingles=o.e;M.p=o.p;recaler()};
  $('replan').onclick=()=>{M.etape='plan';vCalageMain()};
+ $('raz2').onclick=()=>{CM[cam]={etape:'neuf',base:null,ancres:[],epingles:[],p:null,hist:[]};vCalageMain()};
  $('bon').onclick=async()=>{$('bon').disabled=true;
   try{await api(`seance/${sid()}/calage/${cam}/main`,{op:'valider',base:M.base,p:M.p,ancres:M.ancres,epingles:M.epingles});S=await api('seance/'+sid());
    if(cam==='cam1'){calCam='cam2';vCalageMain()}else aller('detection')}

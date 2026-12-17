@@ -128,29 +128,34 @@ class Gestion(BaseHTTPRequestHandler):
         cpx = int(round(s["coupure"] * inf["hauteur"]))
         hv = cpx if cam == "cam1" else inf["hauteur"] - cpx
         W, T, op = inf["largeur"], s["terrain"], b.get("op")
-        base = b["base"]
-        if op == "depart":
+        base, corr, ec = b.get("base"), None, []
+        anc, epi = b.get("ancres", []), b.get("epingles", [])
+        if op == "defaut":                      # quadrillage de départ sans passer par le plan
+            base, pr = calage.depart_defaut(W, hv, cam, T, float(s.get("hauteur_cam", 2.0)))
+        elif op == "depart":
             seance.modifier(sid, hauteur_cam=float(base["h"]))
-            pr, ec = calage.depart(W, hv, base["camera"], base["vise"], float(base["h"])), []
-        elif op == "sol":
-            return {"sol": calage.sol_de_pixel(W, b["p"], b["u"], b["v"])}
+            pr = calage.depart(W, hv, base["camera"], base["vise"], float(base["h"]))
+        elif op == "voir":                      # réafficher tel quel (sans recalculer la caméra)
+            pr = b["p"]
+            corr = calage.correction(W, pr, anc, epi, T)
         else:
-            pr, ec = (b["p"], []) if not (b["ancres"] or b["epingles"]) else \
-                calage.recaler(W, hv, b["p"], base, b["ancres"], b["epingles"], T)
+            pr = b["p"]
+            if anc or epi:
+                pr, ec, corr = calage.recaler(W, hv, b["p"], base, anc, epi, T)
         if op == "valider":
             med = float(np.median(ec)) if ec else 0.0
-            n = len(b["ancres"]) + len(b["epingles"])
+            n = len(anc) + len(epi)
             rap = {"ecart_moyen_px4k": round(med, 1), "douteux": [], "douteux_noms": [], "incertitude_m": None,
                    "hauteur_annoncee": base["h"], "ecart_lignes_px4k": None, "ecart_max_px4k": max(ec) if ec else None,
                    "camera": {"x": round(pr[0], 1), "y": round(pr[1], 1), "hauteur": round(pr[2], 2)},
                    "ecarts": ec, "methode": "poignees", "reperes": n}
             seance.fichier(sid, f"calage_{cam}.json").write_text(json.dumps(
                 {"p": pr, "u0": W / 2, "largeur": W, "hauteur": hv, "rapport": rap, "qualite": "validé à l'œil",
-                 "main": {"base": base, "ancres": b["ancres"], "epingles": b["epingles"]},
+                 "main": {"base": base, "ancres": anc, "epingles": epi}, "correction": corr,
                  "clics": {"points": [], "lignes": []}}), encoding="utf-8")
             oublier_sol(sid)
             _cache.clear()
-        return {"p": pr, "ecarts": ec, "largeur": W, "hauteur": hv, **calage.dessin(W, hv, pr, T)}
+        return {"p": pr, "base": base, "ecarts": ec, "largeur": W, "hauteur": hv, **calage.dessin(W, hv, pr, T, corr)}
 
     def api(self, meth, p, q):
         if p == ["seances"]:
@@ -203,7 +208,7 @@ class Gestion(BaseHTTPRequestHandler):
                 if q.get("grille") and seance.fichier(sid, f"calage_{cam}.json").exists():
                     d = json.loads(seance.fichier(sid, f"calage_{cam}.json").read_text(encoding="utf-8"))
                     from .modele import Camera
-                    g = (Camera(d["p"], d["u0"]), s["terrain"])
+                    g = (Camera.depuis(d), s["terrain"])
                 return image_jpeg(s["video"], float(q.get("t", 0)), int(q.get("l", 1280)), cam, s["coupure"], g), "image/jpeg"
             if action == "calage" and len(p) > 4 and p[4] == "main" and meth == "POST":
                 return self.calage_main(sid, s, p[3], self.corps())

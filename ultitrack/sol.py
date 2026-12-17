@@ -12,7 +12,7 @@ def cameras(sid):
     out = {}
     for c in CAMS:
         d = json.loads(seance.fichier(sid, f"calage_{c}.json").read_text(encoding="utf-8"))
-        out[c] = Camera(d["p"], d["u0"])
+        out[c] = Camera.depuis(d)
     return out
 
 

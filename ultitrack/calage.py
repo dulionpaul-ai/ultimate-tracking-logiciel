@@ -4,7 +4,7 @@
 import json, numpy as np, cv2
 from scipy.optimize import least_squares
 from scipy.spatial import cKDTree
-from .modele import Camera
+from .modele import Camera, correction_locale
 
 
 def repere_terrain(terrain):
@@ -268,9 +268,23 @@ def depart(largeur, hauteur_vue, camera, vise, h):
 
 
 def croisements_terrain(terrain):
-    """Les poignées : chaque croisement d'une ligne en travers avec une ligne de touche."""
+    """Les poignées : les croisements de lignes (« coin »), puis des points tous les 5 m
+    (10 m sur un grand terrain) le long des touches et des lignes en travers."""
     L, l, e = terrain["longueur"], terrain["largeur"], terrain["en_but"]
-    return [{"X": X, "Y": Y} for Y in (l, 0) for X in (0, e, L / 2, L - e, L)]
+    pas = 5 if L <= 60 else 10
+    tx = (0, e, L / 2, L - e, L)
+    out = [{"X": X, "Y": Y, "coin": True} for Y in (l, 0) for X in tx]
+    out += [{"X": float(X), "Y": Y} for Y in (l, 0) for X in np.arange(pas, L, pas) if min(abs(X - t) for t in tx) > 1]
+    out += [{"X": X, "Y": float(Y)} for X in tx for Y in np.arange(pas, l, pas) if l - Y > 1]
+    return out
+
+
+def depart_defaut(largeur, hauteur_vue, cam, terrain, h):
+    """Sans plan : caméra 1 près du coin gauche, caméra 2 près du coin droit, côté caméras."""
+    L, l = terrain["longueur"], terrain["largeur"]
+    x = 0.05 * L if cam == "cam1" else 0.95 * L
+    base = {"camera": [x, -5.0], "vise": [L / 2, 0.6 * l], "h": h}
+    return base, depart(largeur, hauteur_vue, base["camera"], base["vise"], h)
 
 
 def _lignes_terrain(terrain):
@@ -323,15 +337,53 @@ def recaler(largeur, hauteur_vue, p, base, ancres, epingles, terrain):
     hi = [120, 100, 15, 1e3, 1.4, 0.3, 5000 * e, 2.5 * hauteur_vue, 1.2, 0.8]
     x0 = np.clip(np.array(p, float), np.array(lo) + 1e-6, np.array(hi) - 1e-6)
     r = least_squares(res, x0, loss="soft_l1", f_scale=10, bounds=(lo, hi), max_nfev=300)
+    if len(W) >= 4 and (len(W) > 4 or np.median(np.abs(r.fun[:2 * len(W)])) > 15):
+        # assez de repères : on essaie aussi d'autres places de caméra autour du terrain (la position
+        # posée au départ peut être fausse), et on garde la meilleure
+        rng = np.random.default_rng(len(W))
+        ctr = W.mean(0)
+        for _ in range(10):
+            a_ = rng.uniform(0, 2 * np.pi)
+            C = ctr + rng.uniform(6, 30) * np.array([np.cos(a_), np.sin(a_)])
+            hh = rng.uniform(1, 5)
+            y0 = depart(largeur, hauteur_vue, C, ctr, hh)
+            y0 = np.clip(y0, np.array(lo) + 1e-6, np.array(hi) - 1e-6)
+            try:
+                r2 = least_squares(res, y0, loss="soft_l1", f_scale=10, bounds=(lo, hi), max_nfev=150)
+                if r2.cost < r.cost * 0.8:
+                    r = least_squares(res, r2.x, loss="soft_l1", f_scale=10, bounds=(lo, hi), max_nfev=300)
+            except Exception:
+                pass
     x = list(map(float, r.x))
-    cam = Camera(x, u0)
-    ec = np.linalg.norm(cam.sol_vers_pixel(W) - UV, axis=1) / e if len(W) else np.zeros(0)
-    return x, [round(float(v), 1) for v in ec]
+    corr = correction(largeur, x, ancres, epingles, terrain)
+    cam = Camera(x, u0, corr)
+    ec = np.linalg.norm(Camera(x, u0).sol_vers_pixel(W) - UV, axis=1) / e if len(W) else np.zeros(0)
+    return x, [round(float(v), 1) for v in ec], corr
 
 
-def dessin(largeur, hauteur_vue, p, terrain):
-    """Ce que la page dessine par-dessus la vidéo : quadrillage, lignes du terrain, poignées (pixels de la vue)."""
+def correction(largeur, p, ancres, epingles, terrain):
+    """La petite déformation qui fait passer le quadrillage exactement par les repères posés."""
     cam = Camera(p, largeur / 2)
+    src, cib = [], []
+    for a in ancres:
+        q = cam.sol_vers_pixel([[a["X"], a["Y"]]])[0]
+        if np.all(np.isfinite(q)):
+            src.append(q)
+            cib.append([a["u"], a["v"]])
+    for q in epingles:
+        uv = cam.sol_vers_pixel(_monde(q["axe"], q["val"], terrain, 600, 3))
+        ok = np.all(np.isfinite(uv), 1)
+        if ok.sum() > 2:
+            uv = uv[ok]
+            src.append(uv[np.argmin(np.hypot(*(uv - [q["u"], q["v"]]).T))])
+            cib.append([q["u"], q["v"]])
+    # seuil 6 px (vue 4K) : en dessous, c'est l'imprécision du geste, pas une vraie déformation de l'objectif
+    return correction_locale(src, cib, 0.15 * largeur, seuil=6 * largeur / 3840, lam=0.05)
+
+
+def dessin(largeur, hauteur_vue, p, terrain, corr=None):
+    """Ce que la page dessine par-dessus la vidéo : quadrillage, lignes du terrain, poignées (pixels de la vue)."""
+    cam = Camera(p, largeur / 2, corr)
     lim = 3 * max(largeur, hauteur_vue)
 
     def poly(w):
@@ -362,7 +414,7 @@ def dessin(largeur, hauteur_vue, p, terrain):
             "camera": {"x": round(p[0], 1), "y": round(p[1], 1), "hauteur": round(p[2], 2)}}
 
 
-def sol_de_pixel(largeur, p, u, v):
+def sol_de_pixel(largeur, p, u, v, corr=None):
     """Le point du terrain (mètres) sous un pixel : sert à savoir quelle ligne on a attrapée."""
-    g = Camera(p, largeur / 2).pixel_vers_sol([[u, v]])[0]
+    g = Camera(p, largeur / 2, corr).pixel_vers_sol([[u, v]])[0]
     return [float(g[0]), float(g[1])]
