@@ -297,6 +297,10 @@ class Gestion(BaseHTTPRequestHandler):
                             "seance": s["nom"], "point": k + 1, "disciq": disciq.du_point(sid, k),
                             "propagation": json.loads((d / "propagation.json").read_text(encoding="utf-8"))
                             if (d / "propagation.json").exists() else []}
+                if quoi == "photos":
+                    return apparence.photos_point(sid, k) or {"joueurs": []}
+                if quoi == "photos.jpg":
+                    return (d / "joueurs_photos.jpg").read_bytes(), "image/jpeg"
                 if quoi == "noms" and meth == "POST":
                     return taches.lancer(f"{sid}/noms_{k}", "Reconnaissance des joueurs", apparence.proposer, sid, k).vue()
                 if quoi == "saisie" and meth == "POST":

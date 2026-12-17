@@ -142,15 +142,7 @@ def exemples(sid, sauf, tache=None):
 
 def proposer(tache, sid, k):
     """Propositions de noms pour les joueurs pas encore nommés du point k."""
-    from . import regroupement
     tache.progres(0, "Lecture des joueurs nommés…")
-    R = regroupement.propositions(sid, k)
-    if R is not None:
-        S = suivi.saisies(sid, k)
-        deja = {int(n) for n, v in S["joueurs"].items() if (v.get("name") or "").strip()}
-        R = [p for p in R if p["n"] not in deja]
-        tache.message = f"{len(R)} nom(s) proposé(s) d'après l'écran Joueurs"
-        return {"propositions": R}
     E = exemples(sid, k, tache)
     if not E:
         raise ValueError("Il faut d'abord nommer les joueurs d'au moins un autre point : "
@@ -188,3 +180,75 @@ def proposer(tache, sid, k):
                     "ecart": round(float(M[a, b]), 3), "marge": round(marge, 3), "confiance": sur})
     tache.message = f"{len(out)} nom(s) proposé(s)"
     return {"propositions": sorted(out, key=lambda p: p["n"])}
+
+
+# ---------- photos des joueurs d'un point (écran « Joueurs ») ----------
+PHOTOS_POINT = 4
+
+
+def _colle(planche, vu, r, col, im, b, ech):
+    x1, y1, x2, y2 = (int(round(v / ech)) for v in b[:4])
+    z = im[max(0, y1):y2, max(0, x1):x2]
+    if z.size:
+        planche[160 * r:160 * r + 160, 64 * col:64 * col + 64] = cv2.resize(z, (64, 160), interpolation=cv2.INTER_AREA)
+        vu[r][col] = True
+
+
+def photos_point(sid, k):
+    """4 photos de chaque joueur suivi du point k : au pull (alignés, bien séparés) puis pendant le point.
+    Renvoie {"joueurs": [{"n", "team", "photos": [vrai/faux]}], "v": clé} ; l'image est dans joueurs_photos.jpg
+    (une ligne par joueur, une colonne par instant, 64 × 160 chacune)."""
+    d = suivi.dossier_point(sid, k)
+    fq = d / "qq.json"
+    if not fq.exists():
+        return None
+    cle = [2, fq.stat().st_mtime]
+    fj, fi = d / "joueurs_photos.json", d / "joueurs_photos.jpg"
+    if fj.exists() and fi.exists():
+        c = json.loads(fj.read_text(encoding="utf-8"))
+        if c.get("cle") == cle:
+            return c
+    Q = json.loads(fq.read_text(encoding="utf-8"))
+    s = seance.lire(sid)
+    ech, F, J = Q["echelle"], Q["frames"], Q["joueurs"]
+    if not F:
+        return None
+    ligne = {j["n"]: i for i, j in enumerate(J)}
+    planche = np.full((160 * len(J), 64 * PHOTOS_POINT, 3), 235, np.uint8)
+    vu = [[False] * PHOTOS_POINT for _ in J]
+    proche = lambda c: min(range(len(F)), key=lambda i: abs(F[i]["t"] - c))
+    t0 = F[0]["t"]
+    # colonne 0 (au pull) : pour chaque joueur, le premier instant des 3 premières secondes où il est seul ;
+    # à défaut, son plus grand cadre même collé à un voisin. Colonnes 1-3 : à 20 %, 45 % et 70 % du point.
+    colonnes = [[proche(t0 + d) for d in (0.5, 1.0, 1.5, 2.0, 3.0)]] + [[int(len(F) * f)] for f in (0.2, 0.45, 0.7)]
+    for col, instants in enumerate(colonnes):
+        secours = {}
+        for i in dict.fromkeys(instants):
+            f = F[i]
+            manque = [n for n in ligne if not vu[ligne[n]][col]]
+            if not manque:
+                break
+            try:
+                im = video.image(s["video"], f["t"])
+            except Exception:
+                continue
+            meilleur = {}
+            for b in f["b"]:
+                if b[4] in manque:
+                    seul = _isole(b, f["b"])
+                    h = b[3] - b[1]
+                    if seul and h > meilleur.get(b[4], (0,))[0]:
+                        meilleur[b[4]] = (h, b)
+                    if h > secours.get(b[4], (0, None, None))[0]:
+                        secours[b[4]] = (h, b, im)
+            for n, (_, b) in meilleur.items():
+                _colle(planche, vu, ligne[n], col, im, b, ech)
+        for n, (_, b, im) in secours.items():
+            if not vu[ligne[n]][col]:
+                _colle(planche, vu, ligne[n], col, im, b, ech)
+    ok, buf = cv2.imencode(".jpg", planche, [cv2.IMWRITE_JPEG_QUALITY, 85])
+    fi.write_bytes(buf.tobytes())
+    c = {"cle": cle, "v": int(fq.stat().st_mtime), "joueurs": [{"n": j["n"], "team": "C" if j["team"] == "clair" else "F",
+                                                                 "photos": vu[r]} for r, j in enumerate(J)]}
+    fj.write_text(json.dumps(c), encoding="utf-8")
+    return c

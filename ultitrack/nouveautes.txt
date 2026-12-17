@@ -1,4 +1,5 @@
 Nouveautés (la plus récente en haut ; une ligne « version : ce qui change »)
+1.1.0 : écran « Joueurs » point par point : tes 5 joueurs avec 4 photos (la 1re au pull), les noms DiscIQ du point en boutons, un clic par joueur (un nom pris passe à l’autre) ; le logiciel devine les points suivants. Nouvel ordre : Fichier › Terrain › Analyse automatique › Joueurs et relecture › Données.
 1.0.6 : écran « Joueurs » : bouton « Mélangé » : un groupe qui contient plusieurs personnes est recoupé (re-cliquer pour recouper encore).
 1.0.5 : écran « Joueurs » : la liste des noms s’ouvre au clic (joueurs DiscIQ + noms déjà donnés), se filtre pendant la frappe ; « math » + Entrée = Mathieu ; un nom tapé à une majuscule ou un accent près reprend le nom existant (pas de doublon) ; photos qui restaient blanches (ancienne image gardée par le navigateur).
 1.0.4 : écran « Joueurs » : « Ton équipe joue en : maillots clairs / foncés » : tu ne nommes que tes joueurs (les adversaires restent de côté, un bouton pour les nommer aussi).

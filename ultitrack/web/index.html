@@ -25,6 +25,15 @@ main>section{flex:1;min-height:0}
 .sous button{min-height:32px;font-size:14px;font-weight:600;padding:0 10px}
 .sous button.on{outline:2px solid var(--grass);outline-offset:-2px}
 .sous .lien{margin-left:auto;font-weight:400;border:none;background:none;color:var(--mute);text-decoration:underline}
+.jp{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px}
+.jc{border:1px solid var(--rule);border-radius:10px;padding:8px;display:grid;gap:6px;align-content:start}
+.jc.nomme{background:light-dark(#eef7f1,#14301f)}
+.jc .ph span.pull{outline:3px solid var(--sel);outline-offset:-3px}
+.jn{font-size:20px;font-weight:700}
+.jb{display:flex;flex-wrap:wrap;gap:4px}.jb button{min-height:34px;padding:0 10px;font-size:15px}.jb input{width:110px;min-height:34px}
+.jb button.idee{outline:2px dashed var(--grass);outline-offset:-2px}
+.pastilles{display:flex;flex-wrap:wrap;gap:3px}.pastilles button{min-height:30px;min-width:34px;padding:0 6px;font-size:13px}
+.pastilles button.fait{background:light-dark(#d5eedd,#1d4a2e)}.pastilles button.on{outline:3px solid var(--grass);outline-offset:-3px}
 .grp{display:grid;grid-template-columns:repeat(auto-fill,minmax(540px,1fr));gap:10px;margin:10px 0}
 .gc{border:1px solid var(--rule);border-radius:10px;padding:8px;display:grid;gap:6px}
 .gc.nomme{background:light-dark(#eef7f1,#14301f)}
@@ -164,14 +173,14 @@ const accueil=async()=>{S=null;CL=null;clearInterval(suivi);$('titre').textConte
 // ——— Une séance : les étapes ———
 // Le fil : 5 grandes étapes, chacune avec ses sous-étapes (on passe de l'une à l'autre tout seul)
 const ETAPES=[['fichier','Fichier',[['video','Vidéo'],['coupure','Ligne entre les vues']]],
- ['terrain','Terrain et joueurs',[['calage','Terrain'],['joueurs','Joueurs']]],
+ ['terrain','Terrain',[['calage','Terrain']]],
  ['analyse','Analyse automatique',[['analyse','Analyse'],['points','Points'],['detection','Détection']]],
- ['relecture','Relecture et ajustements',[['suivi','Relecture']]],
+ ['relecture','Joueurs et relecture',[['joueurs','Joueurs'],['suivi','Relecture']]],
  ['donnees','Données',[['exports','Exports']]]];
 const groupeDe=e=>ETAPES.find(g=>g[2].some(x=>x[0]===e));
-const faitG={fichier:e=>e.video&&e.coupure,terrain:e=>e.calage&&e.joueurs,analyse:e=>e.points&&e.suivi,relecture:()=>false,donnees:e=>e.exports};
+const faitG={fichier:e=>e.video&&e.coupure,terrain:e=>e.calage,analyse:e=>e.points&&e.suivi,relecture:()=>false,donnees:e=>e.exports};
 const ouvrir=async(id,et)=>{S=await api('seance/'+encodeURIComponent(id));$('titre').textContent='› '+S.nom;CL=null;calK={cam1:null,cam2:null};calMode='main';for(const c in CM)delete CM[c];
- if(et)etape=et;else{const e=S.etapes;etape=!e.video?'video':!e.coupure?'coupure':!e.calage?'calage':!e.joueurs?'joueurs':!(e.points&&e.suivi)?'analyse':'suivi'}
+ if(et)etape=et;else{const e=S.etapes;etape=!e.video?'video':!e.coupure?'coupure':!e.calage?'calage':!(e.points&&e.suivi)?'analyse':'joueurs'}
  dessiner()};
 const recharger=async()=>{S=await api('seance/'+encodeURIComponent(S.id));dessiner()};
 const dessiner=()=>{const m=$('main');m.className='';clearInterval(suivi);document.onkeydown=null;avG=null;
@@ -179,7 +188,7 @@ const dessiner=()=>{const m=$('main');m.className='';clearInterval(suivi);docume
  m.innerHTML=`<nav class="fil">${ETAPES.map(([k,t,sub],i)=>{const f=faitG[k](S.etapes);return `<button data-g="${k}" class="${G[0]===k?'on':''} ${f?'fait':''}"><span class="num">${f?'✓':i+1}</span>${t}</button>`}).join('')}</nav>
  <section id="sec" class="${etape==='suivi'?'plein':''}"></section>`;
  m.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const g=ETAPES.find(x=>x[0]===b.dataset.g);
-  etape=g[0]==='fichier'?(S.etapes.video?'coupure':'video'):g[0]==='terrain'?(S.etapes.calage?'joueurs':'calage'):g[2][0][0];dessiner()});
+  etape=g[0]==='fichier'?(S.etapes.video?'coupure':'video'):g[2][0][0];dessiner()});
  $('sec').addEventListener('click',e=>{const b=e.target.closest('[data-sous]');if(b){etape=b.dataset.sous;dessiner()}});
  ({video:vVideo,coupure:vCoupure,calage:()=>calMode==='lignes'?vCalage():vCalageMain(),joueurs:vJoueurs,analyse:vAnalyse,detection:vDetection,points:vPoints,suivi:vSuivi,exports:vExports})[etape]()};
 // petites sous-étapes en haut de la page (seulement s'il y en a plusieurs)
@@ -335,7 +344,7 @@ const vCalage=async()=>{
  on('rev',()=>{calK[calCam]=0;vCalage()});
  on('nouv',()=>{calMode='main';vCalageMain()});
  on('plus',()=>{calPlus[calCam]=true;nbP0[calCam]=nbP();calK[calCam]=nL;vCalage()});
- on('bon',()=>{if(calCam==='cam1'){calCam='cam2';vCalage()}else aller('joueurs')});
+ on('bon',()=>{if(calCam==='cam1'){calCam='cam2';vCalage()}else aller('analyse')});
  on('c1',()=>{calCam='cam1';vCalage()});on('c2',()=>{calCam='cam2';vCalage()});
  on('tm',()=>{calT=Math.max(0,calT-5);vCalage()});on('tp',()=>{calT=Math.min(Math.floor(i.duree),calT+5);vCalage()});
  if($('hc'))$('hc').onchange=()=>{K.modifie=true};
@@ -495,83 +504,71 @@ const vCalageMain=async()=>{
  $('raz2').onclick=()=>{CM[cam]={etape:'neuf',base:null,ancres:[],epingles:[],p:null,hist:[]};vCalageMain()};
  $('bon').onclick=async()=>{$('bon').disabled=true;
   try{await api(`seance/${sid()}/calage/${cam}/main`,{op:'valider',base:M.base,p:M.p,ancres:M.ancres,epingles:M.epingles});S=await api('seance/'+sid());
-   if(cam==='cam1'){calCam='cam2';vCalageMain()}else aller('joueurs')}
+   if(cam==='cam1'){calCam='cam2';vCalageMain()}else aller('analyse')}
   catch(err){$('cmsg').textContent=err.message;$('bon').disabled=false}};
 };
 
-// ——— Joueurs : nommer les groupes de photos (comme Google Photos) ———
-// Le logiciel regroupe toutes les apparitions de chaque personne sur le match ; un nom par groupe suffit.
-let JV=null,JTOUS=false,JADV=false;
-const simple=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
-const tousNoms=()=>{const J=JV||{noms:[],disciq:[]},vu=new Set(J.noms.map(simple));return [...J.noms,...(J.disciq||[]).filter(n=>!vu.has(simple(n)))].sort((a,b)=>a.localeCompare(b,'fr'))};
+// ——— Joueurs : point par point, tes 5 joueurs au pull, les noms DiscIQ en boutons ———
+let JK=0;
 const vJoueurs=async()=>{
- if(!S.etapes.calage){$('sec').innerHTML=sous()+'<p>Il faut d\'abord le terrain (les deux caméras).</p>';return}
- const attente=(titre,texte)=>{$('sec').innerHTML=sous()+`<h2>${titre}</h2><p>${texte}</p>${barre('j')}`};
- if(!S.etapes.detection){
-  attente('Recherche des joueurs dans la vidéo…','Le logiciel repère toutes les personnes, 10 fois par seconde, sur les deux caméras. C\'est l\'étape la plus longue : tu peux faire autre chose. La suite s\'affichera toute seule.');
-  const L=await api('taches?seance='+sid());if(!L.find(t=>t.cle.endsWith('/detection')&&t.etat==='en cours'))await api(`seance/${sid()}/detection`,{});
-  veille('detection','j',async t=>{if(t.etat==='fini'){S=await api('seance/'+sid());vJoueurs()}});return}
- let J=await api(`seance/${sid()}/joueurs`);
- if(!J.pret){attente('Photos des joueurs…','Le logiciel découpe le match en petits morceaux où chaque joueur est seul, et prend leurs photos. Quelques minutes.');
-  await api(`seance/${sid()}/joueurs/preparer`,{});veille('joueurs','j',t=>{if(t.etat==='fini')vJoueurs()},true);return}
- JV=J;dessineJ()};
-const dessineJ=(focus)=>{const J=JV,G=J.groupes,ME=S.mon_equipe,N=G.filter(g=>g.nom);
- // seulement ton équipe, sauf si tu demandes aussi les adversaires
- const aTous=G.filter(g=>!g.nom),aN=ME&&!JADV?aTous.filter(g=>g.equipe===ME):aTous,nbAdv=aTous.length-aN.length;
- // les 20 plus gros groupes d'abord (les groupes viennent triés du plus vu au moins vu) ; ceux avec une idée de nom ensuite
- const vis=JTOUS?aN:[...aN.slice(0,20),...aN.slice(20).filter(g=>g.idee)].slice(0,40),caches=aN.length-vis.length;
- const photo=p=>`<span data-p="${p.cle}" class="${p.retire?'ret':''}" title="${p.retire?'Retirée de ce groupe. Clique pour la remettre':'Clique si ce n\'est pas la même personne'}" style="background-image:url('/api/seance/${sid()}/joueurs/photos?n=${Math.floor(p.i/100)}&par=100&v=${J.total}');background-position:-${(p.i%100)*64}px 0"></span>`;
- const carte=(g,k)=>`<div class="gc ${g.nom?'nomme':''}" data-k="${k}"><div class="ph">${g.photos.map(photo).join('')}</div>
-  <div class="gl"><span class="eq${g.equipe}">${g.equipe==='C'?'maillot clair':'maillot foncé'}</span><span class="muted">vu ${Math.round(g.duree)} s</span>
-  <input data-n="${k}" autocomplete="off" value="${esc(g.nom==='—personne—'?'Personne':g.nom)}" placeholder="Qui est-ce ? (Entrée)" aria-label="Nom du groupe">
-  ${g.idee&&!g.nom?`<button data-oui="${k}" class="primary">C'est ${esc(g.idee)} ?</button>`:''}
-  ${g.nom?'':`<button data-pers="${k}" title="Arbitre, public, remplaçant…">Personne</button>`}<button data-mel="${k}" title="Plusieurs personnes dans ce groupe : le logiciel le recoupe">Mélangé</button></div></div>`;
- const idx=g=>G.indexOf(g);
- const choixEq=`<div class="consigne"><b>Ton équipe joue en :</b> <button data-eq="C" class="${ME==='C'?'primary':''}">maillots clairs</button> <button data-eq="F" class="${ME==='F'?'primary':''}">maillots foncés</button>
-  ${ME?`<span class="muted">Seuls tes joueurs sont à nommer.</span>${nbAdv||JADV?` <button id="jadv">${JADV?'Cacher les adversaires':`Nommer aussi les adversaires (${nbAdv} groupes)`}</button>`:''}`:'<span class="muted">Ainsi tu ne nommes que tes joueurs.</span>'}</div>`;
- $('sec').innerHTML=sous()+`<h2>Qui sont les joueurs ?</h2>${choixEq}
- <p>Chaque ligne de photos = une personne, d'après le logiciel. <b>Tape son nom et Entrée.</b> Le même nom sur deux groupes les réunit. Plusieurs personnes dans un groupe : « Mélangé », il est recoupé. Une seule photo fausse : clique dessus pour la retirer. « Personne » pour l'arbitre, le public…</p>
- <div class="row"><b>${N.length} groupe(s) nommé(s) · ${aN.length} à nommer${ME&&!JADV?' dans ton équipe':''}</b><span class="muted">${J.noms.length} joueur(s) : ${esc(J.noms.join(', '))}</span>
- <button class="primary" id="jgo" style="margin-left:auto">${aN.length?'Lancer l\'analyse avec ces noms':'Lancer l\'analyse'}</button></div>
- <div class="grp">${vis.map(g=>carte(g,idx(g))).join('')||'<p class="muted">Tous les groupes sont nommés. Bravo !</p>'}</div>
- ${caches?`<p><button id="jtous">Voir les ${caches} autres groupes (plus petits)</button></p>`:''}
- ${N.length?`<h3>Déjà nommés</h3><div class="grp">${N.map(g=>carte(g,idx(g))).join('')}</div>`:''}`;
- const sec=$('sec'),haut=sec.scrollTop;
- const menu=document.createElement('div');menu.className='menu';menu.hidden=true;sec.appendChild(menu);
- const nommer=async(k,nom)=>{const g=G[k];if(simple(nom)==='personne')nom='—personne—';
-  else{const ex=tousNoms().find(n=>simple(n)===simple(nom));if(ex)nom=ex}   // même nom à une majuscule ou un accent près : on garde l'existant
-  await api(`seance/${sid()}/joueurs/nommer`,{cles:g.cles,nom});S.etapes.joueurs=true;
-  const y=sec.scrollTop;JV=await api(`seance/${sid()}/joueurs`);dessineJ(true);$('sec').scrollTop=y};
- sec.querySelectorAll('[data-n]').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();let v=i.value.trim();if(!v)return;
-  const L=tousNoms().filter(n=>simple(n).includes(simple(v)));if(!L.some(n=>simple(n)===simple(v))&&L.length===1)v=L[0];   // « math » + Entrée = Mathieu s'il est le seul
-  menu.hidden=true;nommer(+i.dataset.n,v)}});
- // liste des noms qui s'ouvre au clic dans la case, filtrée pendant la frappe
- const ouvre=i=>{const v=simple(i.value),L=tousNoms().filter(n=>!v||simple(n).includes(v));
-  if(!L.length){menu.hidden=true;return}
-  menu.innerHTML=L.map(n=>`<button type="button" data-m="${esc(n)}">${esc(n)}${J.noms.includes(n)?'':' <small>DiscIQ</small>'}</button>`).join('');
-  const r=i.getBoundingClientRect(),rs=sec.getBoundingClientRect();menu.style.left=(r.left-rs.left)+'px';menu.style.top=(r.bottom-rs.top+sec.scrollTop+2)+'px';menu.style.width=r.width+'px';menu.hidden=false;
-  menu.querySelectorAll('[data-m]').forEach(b=>b.onmousedown=e=>{e.preventDefault();menu.hidden=true;nommer(+i.dataset.n,b.dataset.m)})};
- sec.querySelectorAll('[data-n]').forEach(i=>{i.onfocus=()=>ouvre(i);i.oninput=()=>ouvre(i);i.onblur=()=>setTimeout(()=>menu.hidden=true,150)});
- sec.querySelectorAll('[data-oui]').forEach(b=>b.onclick=()=>nommer(+b.dataset.oui,G[+b.dataset.oui].idee));
- sec.querySelectorAll('[data-pers]').forEach(b=>b.onclick=()=>nommer(+b.dataset.pers,'Personne'));
- sec.querySelectorAll('[data-mel]').forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent='Je recoupe…';
-  await api(`seance/${sid()}/joueurs/separer`,{cles:G[+b.dataset.mel].cles});const y=sec.scrollTop;JV=await api(`seance/${sid()}/joueurs`);dessineJ();$('sec').scrollTop=y});
- sec.querySelectorAll('[data-p]').forEach(sp=>sp.onclick=async()=>{const k=+sp.closest('[data-k]').dataset.k,g=G[k];
-  if(!g.nom){const i=sp.closest('.gc').querySelector('input');i.focus();i.placeholder='Donne d\'abord son nom, puis clique les photos à retirer';return}
-  const ret=sp.classList.contains('ret');
-  await api(`seance/${sid()}/joueurs/retirer`,{cle:sp.dataset.p,nom:ret?'':g.nom});
-  const y=sec.scrollTop;JV=await api(`seance/${sid()}/joueurs`);dessineJ();$('sec').scrollTop=y});
- if($('jtous'))$('jtous').onclick=()=>{JTOUS=true;dessineJ()};
- sec.querySelectorAll('[data-eq]').forEach(b=>b.onclick=async()=>{S={...S,...await api(`seance/${sid()}/reglages`,{mon_equipe:b.dataset.eq})};JADV=false;dessineJ()});
- if($('jadv'))$('jadv').onclick=()=>{JADV=!JADV;dessineJ()};
- $('jgo').onclick=()=>aller('analyse');
- if(focus){const i=sec.querySelector('.gc:not(.nomme) input');if(i)i.focus({preventScroll:true})}};
+ const R=await api(`seance/${sid()}/points`),P=R.points,D=R.disciq||[];
+ if(!P||!P.length){$('sec').innerHTML=sous()+'<p>Il faut d\'abord l\'analyse automatique.</p>';return}
+ const ME=S.mon_equipe;
+ const choixEq=`<div class="consigne"><b>Ton équipe joue en :</b> <button data-eq="C" class="${ME==='C'?'primary':''}">maillots clairs</button> <button data-eq="F" class="${ME==='F'?'primary':''}">maillots foncés</button>${ME?'':' <span class="muted">Ainsi tu ne nommes que tes joueurs.</span>'}</div>`;
+ const brancheEq=()=>$('sec').querySelectorAll('[data-eq]').forEach(b=>b.onclick=async()=>{S={...S,...await api(`seance/${sid()}/reglages`,{mon_equipe:b.dataset.eq})};vJoueurs()});
+ if(!ME){$('sec').innerHTML=sous()+`<h2>Qui sont tes joueurs ?</h2>${choixEq}`;brancheEq();return}
+ JK=Math.max(0,Math.min(JK,P.length-1));const k=JK;
+ $('sec').innerHTML=sous()+`<h2>Qui sont tes joueurs ? <span class="muted">point ${k+1} sur ${P.length}</span></h2><p class="muted">Préparation des photos du point…</p>`;
+ const E=await Promise.all(P.map((_,i)=>api(`seance/${sid()}/point/${i}/etat`)));
+ if(!E[k]['suivi.json']){$('sec').innerHTML=sous()+`<p>Le suivi du point ${k+1} n'est pas encore calculé.</p><button class="primary" id="jan">Aller à l'analyse automatique</button>`;$('jan').onclick=()=>aller('analyse');return}
+ const [PH,QQ]=await Promise.all([api(`seance/${sid()}/point/${k}/photos`),api(`seance/${sid()}/point/${k}/qq`)]);
+ const SJ=QQ.saisies.joueurs||{},nom=n=>((SJ[n]||{}).name||'').trim(),eqDe=j=>(SJ[j.n]||{}).team||j.team;
+ const mine=PH.joueurs.filter(j=>eqDe(j)===ME);
+ const dq=(D[k]&&D[k].joueurs)||[];
+ let prop={};                       // propositions « à vérifier » (pas posées)
+ const enEquipe=Math.max(...P.map((_,i)=>E[i].nommes||0),S.joueurs_par_equipe);
+ const dessine=()=>{
+  const noms=[...new Set([...dq,...mine.map(j=>nom(j.n)).filter(Boolean)])];
+  const fait=i=>(E[i].nommes||0)>=S.joueurs_par_equipe;
+  $('sec').innerHTML=sous()+`<div class="row" style="margin:0 0 6px"><h2 style="margin:0">Qui sont tes joueurs ?</h2>
+   <span class="pastilles">${P.map((_,i)=>`<button data-pk="${i}" class="${i===k?'on':''} ${fait(i)?'fait':''}" title="Point ${i+1}">${i+1}</button>`).join('')}</span></div>
+  <p class="muted" style="margin:0 0 8px">Point ${k+1} · ${hms(P[k].debut)}. <b>Regarde la 1<sup>re</sup> photo (au pull)</b> et clique le bon nom. Un nom déjà pris passe à l'autre joueur (échange).${dq.length?' Noms : joueurs DiscIQ de ce point.':''}</p>
+  <div class="jp">${mine.map(j=>{const r=PH.joueurs.indexOf(j);return `<div class="jc ${nom(j.n)?'nomme':''}"><div class="ph">${j.photos.map((v,c)=>`<span class="${c?'':'pull'}" style="background-image:url('/api/seance/${sid()}/point/${k}/photos.jpg?v=${PH.v}');background-position:-${c*64}px -${r*160}px" title="${c?'pendant le point':'au pull'}"></span>`).join('')}</div>
+   <div class="jn">${esc(nom(j.n)||'?')}${prop[j.n]&&!nom(j.n)?` <small class="muted">${esc(prop[j.n])} ?</small>`:''}</div>
+   <div class="jb">${noms.map(x=>`<button data-j="${j.n}" data-nm="${esc(x)}" class="${nom(j.n)===x?'primary':prop[j.n]===x&&!nom(j.n)?'idee':''}">${esc(x)}</button>`).join('')}
+   <input data-ja="${j.n}" placeholder="Autre…" autocomplete="off"></div></div>`}).join('')}</div>
+  <div class="row"><button id="jprec" ${k?'':'disabled'}>◀ Point précédent</button><button class="primary" id="jsuiv">${k<P.length-1?'Point suivant ▶':'Terminé : relecture ▶'}</button>
+   <button id="jrel">Relire ce point en vidéo</button><span id="jmsg" class="muted"></span>
+   <span style="margin-left:auto">${choixEq}</span></div>`;
+  brancheEq();
+  $('sec').querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{JK=+b.dataset.pk;vJoueurs()});
+  $('sec').querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>poser(+b.dataset.j,b.dataset.nm));
+  $('sec').querySelectorAll('[data-ja]').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'&&i.value.trim())poser(+i.dataset.ja,i.value.trim())});
+  $('jprec').onclick=()=>{JK=k-1;vJoueurs()};
+  $('jsuiv').onclick=()=>{if(k<P.length-1){JK=k+1;vJoueurs()}else{relK=0;aller('suivi')}};
+  $('jrel').onclick=()=>{relK=k;etape='suivi';dessiner()}};
+ const ecrire=async(n,v)=>{const j=mine.find(x=>x.n===n);SJ[n]={...(SJ[n]||{}),name:v,team:eqDe(j)};
+  await api(`seance/${sid()}/point/${k}/saisie`,{chemin:'joueurs/'+n,valeur:{name:v,team:eqDe(j)}})};
+ const poser=async(n,v)=>{const ancien=nom(n);if(ancien===v)return;
+  const autre=mine.find(j=>j.n!==n&&nom(j.n)===v);if(autre)await ecrire(autre.n,ancien);   // échange
+  await ecrire(n,v);E[k].nommes=mine.filter(j=>nom(j.n)).length;dessine()};
+ dessine();
+ // devine tout seul les joueurs pas encore nommés (d'après les points déjà nommés, parmi les noms DiscIQ du point)
+ const vides=mine.filter(j=>!nom(j.n));
+ if(vides.length&&E.some((e,i)=>i!==k&&e.nommes)){$('jmsg').textContent='⏳ Je devine les noms…';
+  try{await api(`seance/${sid()}/point/${k}/noms`,{});let t;
+   for(let i=0;i<120;i++){await attendre(800);if(JK!==k||etape!=='joueurs')return;t=(await api('taches?seance='+sid())).find(x=>x.cle.endsWith('/noms_'+k));if(t&&t.etat!=='en cours')break}
+   if(t&&t.etat==='fini'){const L=(t.resultat&&t.resultat.propositions)||[];let n=0;
+    for(const p of L){const j=mine.find(x=>x.n===p.n);if(!j||nom(j.n)||mine.some(x=>nom(x.n)===p.nom))continue;
+     if(p.confiance==='à vérifier')prop[p.n]=p.nom;else{await ecrire(p.n,p.nom);n++}}
+    E[k].nommes=mine.filter(j=>nom(j.n)).length;dessine();$('jmsg').textContent=n?`✓ ${n} nom(s) devinés : vérifie sur la 1re photo, un clic corrige.`:''}
+   else{dessine()}}catch(e){$('jmsg').textContent=''}}};
 
 // ——— Analyse automatique : détection → points → suivi de chaque point, sans clic ———
 const vAnalyse=async()=>{
  if(!S.etapes.calage){$('sec').innerHTML=sous()+'<p>Il faut d\'abord le terrain (les deux caméras).</p>';return}
  $('sec').innerHTML=sous()+`<h2>Analyse automatique</h2>
- <p>Le logiciel enchaîne tout seul : il repère les joueurs, trouve les points${S.disciq_fichier?' (dans ton export DiscIQ)':''}, puis suit chaque joueur point par point. Tu n'as rien à faire. À la fin, tu passes à la relecture.</p>
+ <p>Le logiciel enchaîne tout seul : il repère les joueurs, trouve les points${S.disciq_fichier?' (dans ton export DiscIQ)':''}, puis suit chaque joueur point par point. Tu n'as rien à faire. À la fin, tu nommes tes joueurs.</p>
  <div id="ens"><p class="muted" style="margin:6px 0 0"><b>Ensemble</b> · <span id="Gtxt">démarrage…</span></p><div class="barre"><i id="Gbar"></i></div></div>
  <p class="muted" style="margin:10px 0 0"><b id="gmsg2"></b></p>${barre('g')}
  <p id="amsg2"></p>`;
@@ -601,7 +598,7 @@ const vAnalyse=async()=>{
    await api(`seance/${sid()}/point/${k}/suivi`,{});
    const t=await new Promise(ok=>veille('suivi_'+k,'g',ok,true));if(!ici())return;fait+=W[i]}
   avG=null;ens(1,'terminé ✓');S=await api('seance/'+sid());
-  $('amsg2').innerHTML=`<b class="bon">Analyse terminée.</b> Passage à la relecture…`;setTimeout(()=>{if(ici())aller('suivi')},1200)}
+  $('amsg2').innerHTML=`<b class="bon">Analyse terminée.</b> Passage aux joueurs…`;setTimeout(()=>{if(ici())aller('joueurs')},1200)}
  catch(e){avG=null;$('amsg2').innerHTML=`<span class="erreur">${esc(e.message)}</span>`}};
 
 // ——— 4. Détection ———
