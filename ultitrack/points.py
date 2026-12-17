@@ -63,3 +63,39 @@ def ecrire(sid, pts):
             raise ValueError("Un point doit durer plus de 2 secondes")
     seance.fichier(sid, "points.json").write_text(json.dumps(pts), encoding="utf-8")
     return pts
+
+
+def bords_par_instant(sid, pas=0.5):
+    """Pour chaque instant (toutes les 0,5 s) : part des personnes vues sur le terrain qui sont
+    près d'une ligne d'en-but, et leur nombre. Avant le pull, presque tout le monde y est."""
+    s = seance.lire(sid)
+    T = s["terrain"]
+    L, e = T["longueur"], T["en_but"]
+    poscams = sol.position_cameras(sid)
+    par_t = {}
+    for g in sol.charger(sid):
+        if sol.garder(g[0], g[2], g[3], poscams, T) and -0.5 < g[3] < T["largeur"] + 0.5:
+            par_t.setdefault(round(g[1] / pas) * pas, []).append(g[2])
+    out = {}
+    for t, X in par_t.items():
+        X = np.array(X)
+        bord = np.sum((X < e + 4) | (X > L - e - 4))
+        out[t] = (bord / len(X), len(X))
+    return out
+
+
+def pull_proche(B, t0, fen=10.0, pas=0.5):
+    """Le pull le plus probable autour de t0 : l'instant où la part des joueurs près des lignes
+    d'en-but chute d'un coup (avant : alignés ; après : tout le monde court). None si rien de net."""
+    def moy(a, b):
+        v = [B[t][0] for t in np.arange(a, b + 1e-6, pas).round(2) if t in B and B[t][1] >= 4]
+        return np.mean(v) if len(v) >= max(2, int(0.5 * (b - a) / pas)) else None
+    meilleur, tm = 0.0, None
+    for t in np.arange(t0 - fen, t0 + fen + 1e-6, pas):
+        avant, apres = moy(t - 2.5, t), moy(t + 2, t + 5)
+        if avant is None or apres is None or avant < 0.55:
+            continue
+        saut = avant - apres - 0.01 * abs(t - t0)        # à saut égal, le plus proche de l'estimation
+        if saut > meilleur:
+            meilleur, tm = saut, float(t)
+    return tm if meilleur > 0.2 else None

@@ -38,7 +38,8 @@ def choisir_match(d, duree_video):
     return max(M, key=note)
 
 
-def points_du_match(m, duree_video, pulls=()):
+def points_du_match(m, duree_video, cherche=None):
+    """cherche(t0, fenetre) → instant du pull vu dans la vidéo près de t0, ou None."""
     P = sorted((p for p in m["points"] if p.get("videoTimecode")), key=lambda p: secondes(p["videoTimecode"]))
     out, fin_prec = [], 0.0
     for p in P:
@@ -49,12 +50,15 @@ def points_du_match(m, duree_video, pulls=()):
         fin = min(t + APRES_FIN, duree_video)
         douteux = dur > DUREE_DOUTEUSE
         deb0 = fin - dur - 3
-        if douteux:
-            cands = [x for x in pulls if max(deb0, fin_prec) - 2 <= x <= fin - 8]
-            pull = max(cands) if cands else None
-        else:
-            cands = [x for x in pulls if abs(x - deb0) <= 8 and x >= fin_prec - 2]
-            pull = min(cands, key=lambda x: abs(x - deb0)) if cands else None
+        pull = None
+        if cherche:
+            if douteux:          # la durée saisie comprend des pauses : le pull est entre l'estimation et la fin
+                a, b = max(deb0, fin_prec), fin - 8
+                pull = cherche((a + b) / 2, max(4.0, (b - a) / 2)) if b > a else None
+            else:
+                pull = cherche(deb0, 8.0)
+            if pull is not None and not (fin_prec - 1 <= pull <= fin - 3):
+                pull = None
         if pull is not None:
             deb = pull - AVANT_PULL
         else:
@@ -90,11 +94,14 @@ def importer(sid, chemin):
     duree = video.infos(s["video"])["duree"]
     m = choisir_match(d, duree)
     from . import points
-    try:
-        pl = points.pulls(sid)[0] if plage_detectee(sid) else []
-    except Exception:
-        pl = []
-    pts = points_du_match(m, duree, pl)
+    cherche = None
+    if plage_detectee(sid):
+        try:
+            B = points.bords_par_instant(sid)
+            cherche = lambda t0, fen: points.pull_proche(B, t0, fen)
+        except Exception:
+            cherche = None
+    pts = points_du_match(m, duree, cherche)
     if not pts:
         raise ValueError("Les points de ce match tombent après la fin de la vidéo : est-ce bien la même vidéo ?")
     if not any(p["disciq"]["joueurs"] for p in pts):
