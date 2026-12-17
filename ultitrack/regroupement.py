@@ -476,7 +476,11 @@ def vue(sid):
                                 "retire": N.get(M[i]["cle"], "").startswith("!")} for i in sel],
                     "cles": [M[i]["cle"] for i in L]})
     noms = sorted({g["nom"] for g in G if g["nom"] and g["nom"] != PERSONNE})
-    return {"groupes": res, "noms": noms, "total": len(M)}
+    # joueurs de l'export DiscIQ (s'il y en a un) : proposés dans la liste des noms
+    from . import disciq
+    d = disciq.lire(sid) or {}
+    dq = sorted({n for p in d.get("resume_points", []) for n in (p.get("joueurs") or [])})
+    return {"groupes": res, "noms": noms, "disciq": dq, "total": len(M)}
 
 
 def nommer(sid, cles, nom):

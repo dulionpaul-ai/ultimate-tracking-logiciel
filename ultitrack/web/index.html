@@ -34,6 +34,12 @@ main>section{flex:1;min-height:0}
 .ph span.ret:after{content:"✕";position:absolute;inset:0;display:grid;place-items:center;color:var(--warn);font-size:40px;font-weight:700}
 .gl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .gl input{flex:1;min-width:140px}
+#sec{position:relative}
+.menu{position:absolute;z-index:20;background:var(--pane);border:1px solid var(--rule);border-radius:8px;box-shadow:0 6px 18px #0004;max-height:300px;overflow:auto;display:grid}
+.menu[hidden]{display:none}
+.menu button{border:none;border-radius:0;text-align:left;min-height:36px;font-weight:500}
+.menu button:hover{background:light-dark(#e3f3e8,#173524)}
+.menu small{color:var(--mute);font-weight:400;margin-left:6px}
 .eqC{background:#fff;color:#000;border:1px solid #999;border-radius:5px;padding:0 6px;font-size:12px}
 .eqF{background:#222;color:#fff;border-radius:5px;padding:0 6px;font-size:12px}
 .rel{display:grid;grid-template-columns:250px minmax(0,1fr);gap:12px;height:100%;min-height:0}
@@ -496,6 +502,8 @@ const vCalageMain=async()=>{
 // ——— Joueurs : nommer les groupes de photos (comme Google Photos) ———
 // Le logiciel regroupe toutes les apparitions de chaque personne sur le match ; un nom par groupe suffit.
 let JV=null,JTOUS=false,JADV=false;
+const simple=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const tousNoms=()=>{const J=JV||{noms:[],disciq:[]},vu=new Set(J.noms.map(simple));return [...J.noms,...(J.disciq||[]).filter(n=>!vu.has(simple(n)))].sort((a,b)=>a.localeCompare(b,'fr'))};
 const vJoueurs=async()=>{
  if(!S.etapes.calage){$('sec').innerHTML=sous()+'<p>Il faut d\'abord le terrain (les deux caméras).</p>';return}
  const attente=(titre,texte)=>{$('sec').innerHTML=sous()+`<h2>${titre}</h2><p>${texte}</p>${barre('j')}`};
@@ -512,10 +520,10 @@ const dessineJ=(focus)=>{const J=JV,G=J.groupes,ME=S.mon_equipe,N=G.filter(g=>g.
  const aTous=G.filter(g=>!g.nom),aN=ME&&!JADV?aTous.filter(g=>g.equipe===ME):aTous,nbAdv=aTous.length-aN.length;
  // les 20 plus gros groupes d'abord (les groupes viennent triés du plus vu au moins vu) ; ceux avec une idée de nom ensuite
  const vis=JTOUS?aN:[...aN.slice(0,20),...aN.slice(20).filter(g=>g.idee)].slice(0,40),caches=aN.length-vis.length;
- const photo=p=>`<span data-p="${p.cle}" class="${p.retire?'ret':''}" title="${p.retire?'Retirée de ce groupe. Clique pour la remettre':'Clique si ce n\'est pas la même personne'}" style="background-image:url('/api/seance/${sid()}/joueurs/photos?n=${Math.floor(p.i/100)}&v=${J.total}');background-position:-${(p.i%100)*64}px 0"></span>`;
+ const photo=p=>`<span data-p="${p.cle}" class="${p.retire?'ret':''}" title="${p.retire?'Retirée de ce groupe. Clique pour la remettre':'Clique si ce n\'est pas la même personne'}" style="background-image:url('/api/seance/${sid()}/joueurs/photos?n=${Math.floor(p.i/100)}&par=100&v=${J.total}');background-position:-${(p.i%100)*64}px 0"></span>`;
  const carte=(g,k)=>`<div class="gc ${g.nom?'nomme':''}" data-k="${k}"><div class="ph">${g.photos.map(photo).join('')}</div>
   <div class="gl"><span class="eq${g.equipe}">${g.equipe==='C'?'maillot clair':'maillot foncé'}</span><span class="muted">vu ${Math.round(g.duree)} s</span>
-  <input data-n="${k}" list="jnoms" value="${esc(g.nom==='—personne—'?'Personne':g.nom)}" placeholder="Qui est-ce ? (Entrée)" aria-label="Nom du groupe">
+  <input data-n="${k}" autocomplete="off" value="${esc(g.nom==='—personne—'?'Personne':g.nom)}" placeholder="Qui est-ce ? (Entrée)" aria-label="Nom du groupe">
   ${g.idee&&!g.nom?`<button data-oui="${k}" class="primary">C'est ${esc(g.idee)} ?</button>`:''}
   ${g.nom?'':`<button data-pers="${k}" title="Arbitre, public, remplaçant…">Personne</button>`}</div></div>`;
  const idx=g=>G.indexOf(g);
@@ -525,16 +533,25 @@ const dessineJ=(focus)=>{const J=JV,G=J.groupes,ME=S.mon_equipe,N=G.filter(g=>g.
  <p>Chaque ligne de photos = une personne, d'après le logiciel. <b>Tape son nom et Entrée.</b> Le même nom sur deux groupes les réunit. Une photo qui n'est pas la bonne personne : clique dessus pour la retirer. « Personne » pour l'arbitre, le public…</p>
  <div class="row"><b>${N.length} groupe(s) nommé(s) · ${aN.length} à nommer${ME&&!JADV?' dans ton équipe':''}</b><span class="muted">${J.noms.length} joueur(s) : ${esc(J.noms.join(', '))}</span>
  <button class="primary" id="jgo" style="margin-left:auto">${aN.length?'Lancer l\'analyse avec ces noms':'Lancer l\'analyse'}</button></div>
- <datalist id="jnoms">${J.noms.map(n=>`<option value="${esc(n)}">`).join('')}<option value="Personne"></datalist>
  <div class="grp">${vis.map(g=>carte(g,idx(g))).join('')||'<p class="muted">Tous les groupes sont nommés. Bravo !</p>'}</div>
  ${caches?`<p><button id="jtous">Voir les ${caches} autres groupes (plus petits)</button></p>`:''}
  ${N.length?`<h3>Déjà nommés</h3><div class="grp">${N.map(g=>carte(g,idx(g))).join('')}</div>`:''}`;
  const sec=$('sec'),haut=sec.scrollTop;
- const nommer=async(k,nom)=>{const g=G[k];if(nom.toLowerCase()==='personne')nom='—personne—';
+ const menu=document.createElement('div');menu.className='menu';menu.hidden=true;sec.appendChild(menu);
+ const nommer=async(k,nom)=>{const g=G[k];if(simple(nom)==='personne')nom='—personne—';
+  else{const ex=tousNoms().find(n=>simple(n)===simple(nom));if(ex)nom=ex}   // même nom à une majuscule ou un accent près : on garde l'existant
   await api(`seance/${sid()}/joueurs/nommer`,{cles:g.cles,nom});S.etapes.joueurs=true;
   const y=sec.scrollTop;JV=await api(`seance/${sid()}/joueurs`);dessineJ(true);$('sec').scrollTop=y};
- sec.querySelectorAll('[data-n]').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();nommer(+i.dataset.n,i.value.trim())}});
- sec.querySelectorAll('[data-n]').forEach(i=>i.onchange=()=>nommer(+i.dataset.n,i.value.trim()));
+ sec.querySelectorAll('[data-n]').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();let v=i.value.trim();if(!v)return;
+  const L=tousNoms().filter(n=>simple(n).includes(simple(v)));if(!L.some(n=>simple(n)===simple(v))&&L.length===1)v=L[0];   // « math » + Entrée = Mathieu s'il est le seul
+  menu.hidden=true;nommer(+i.dataset.n,v)}});
+ // liste des noms qui s'ouvre au clic dans la case, filtrée pendant la frappe
+ const ouvre=i=>{const v=simple(i.value),L=tousNoms().filter(n=>!v||simple(n).includes(v));
+  if(!L.length){menu.hidden=true;return}
+  menu.innerHTML=L.map(n=>`<button type="button" data-m="${esc(n)}">${esc(n)}${J.noms.includes(n)?'':' <small>DiscIQ</small>'}</button>`).join('');
+  const r=i.getBoundingClientRect(),rs=sec.getBoundingClientRect();menu.style.left=(r.left-rs.left)+'px';menu.style.top=(r.bottom-rs.top+sec.scrollTop+2)+'px';menu.style.width=r.width+'px';menu.hidden=false;
+  menu.querySelectorAll('[data-m]').forEach(b=>b.onmousedown=e=>{e.preventDefault();menu.hidden=true;nommer(+i.dataset.n,b.dataset.m)})};
+ sec.querySelectorAll('[data-n]').forEach(i=>{i.onfocus=()=>ouvre(i);i.oninput=()=>ouvre(i);i.onblur=()=>setTimeout(()=>menu.hidden=true,150)});
  sec.querySelectorAll('[data-oui]').forEach(b=>b.onclick=()=>nommer(+b.dataset.oui,G[+b.dataset.oui].idee));
  sec.querySelectorAll('[data-pers]').forEach(b=>b.onclick=()=>nommer(+b.dataset.pers,'Personne'));
  sec.querySelectorAll('[data-p]').forEach(sp=>sp.onclick=async()=>{const k=+sp.closest('[data-k]').dataset.k,g=G[k];
