@@ -279,8 +279,7 @@ class Gestion(BaseHTTPRequestHandler):
                     b = self.corps()
                     return regroupement.retirer(sid, b["cle"], (b.get("nom") or "").strip())
                 if quoi == "photos":
-                    f = seance.dossier(sid) / "regroupement" / f"photos_{int(q.get('n', 0))}.jpg"
-                    return f.read_bytes(), "image/jpeg"
+                    return regroupement.planche(sid, int(q.get("n", 0))), "image/jpeg"
                 if not regroupement.pret(sid):
                     return {"pret": False}
                 return {"pret": True, **regroupement.vue(sid)}

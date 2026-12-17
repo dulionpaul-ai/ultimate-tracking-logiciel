@@ -508,8 +508,9 @@ const vJoueurs=async()=>{
   await api(`seance/${sid()}/joueurs/preparer`,{});veille('joueurs','j',t=>{if(t.etat==='fini')vJoueurs()},true);return}
  JV=J;dessineJ()};
 const dessineJ=(focus)=>{const J=JV,G=J.groupes,aN=G.filter(g=>!g.nom),N=G.filter(g=>g.nom);
- const vis=JTOUS?aN:aN.filter(g=>g.duree>=3),caches=aN.length-vis.length;
- const photo=p=>`<span data-p="${p.cle}" class="${p.retire?'ret':''}" title="${p.retire?'Retirée de ce groupe. Clique pour la remettre':'Clique si ce n\'est pas la même personne'}" style="background-image:url(/api/seance/${sid()}/joueurs/photos?n=${Math.floor(p.i/500)}&v=${J.total});background-position:-${(p.i%500)*64}px 0"></span>`;
+ // les 20 plus gros groupes d'abord (les groupes viennent triés du plus vu au moins vu) ; ceux avec une idée de nom ensuite
+ const vis=JTOUS?aN:[...aN.slice(0,20),...aN.slice(20).filter(g=>g.idee)].slice(0,40),caches=aN.length-vis.length;
+ const photo=p=>`<span data-p="${p.cle}" class="${p.retire?'ret':''}" title="${p.retire?'Retirée de ce groupe. Clique pour la remettre':'Clique si ce n\'est pas la même personne'}" style="background-image:url('/api/seance/${sid()}/joueurs/photos?n=${Math.floor(p.i/100)}&v=${J.total}');background-position:-${(p.i%100)*64}px 0"></span>`;
  const carte=(g,k)=>`<div class="gc ${g.nom?'nomme':''}" data-k="${k}"><div class="ph">${g.photos.map(photo).join('')}</div>
   <div class="gl"><span class="eq${g.equipe}">${g.equipe==='C'?'maillot clair':'maillot foncé'}</span><span class="muted">vu ${Math.round(g.duree)} s</span>
   <input data-n="${k}" list="jnoms" value="${esc(g.nom==='—personne—'?'Personne':g.nom)}" placeholder="Qui est-ce ? (Entrée)" aria-label="Nom du groupe">
@@ -522,7 +523,7 @@ const dessineJ=(focus)=>{const J=JV,G=J.groupes,aN=G.filter(g=>!g.nom),N=G.filte
  <button class="primary" id="jgo" style="margin-left:auto">${aN.length?'Lancer l\'analyse avec ces noms':'Lancer l\'analyse'}</button></div>
  <datalist id="jnoms">${J.noms.map(n=>`<option value="${esc(n)}">`).join('')}<option value="Personne"></datalist>
  <div class="grp">${vis.map(g=>carte(g,idx(g))).join('')||'<p class="muted">Tous les groupes sont nommés. Bravo !</p>'}</div>
- ${caches?`<p><button id="jtous">Voir aussi les ${caches} petits groupes (moins de 3 s)</button></p>`:''}
+ ${caches?`<p><button id="jtous">Voir les ${caches} autres groupes (plus petits)</button></p>`:''}
  ${N.length?`<h3>Déjà nommés</h3><div class="grp">${N.map(g=>carte(g,idx(g))).join('')}</div>`:''}`;
  const sec=$('sec'),haut=sec.scrollTop;
  const nommer=async(k,nom)=>{const g=G[k];if(nom.toLowerCase()==='personne')nom='—personne—';

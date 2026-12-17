@@ -1,4 +1,5 @@
 Nouveautés (la plus récente en haut ; une ligne « version : ce qui change »)
+1.0.3 : écran « Joueurs » : photos envoyées par petites planches (les cartes graphiques refusaient les très grandes images) ; seuls les 20 plus gros groupes s’affichent, les autres reçoivent « C’est … ? » après tes premiers noms.
 1.0.2 : écran « Joueurs » : correction des photos qui ne s’affichaient pas (elles sont refaites automatiquement si besoin) ; plus de message gênant en cliquant sur une photo.
 1.0.1 : la recherche des joueurs prend aussi les photos de l’écran « Joueurs » : une seule lecture de la vidéo pour les prochains matchs (environ 100 Mo de photos par match).
 1.0.0 : nouvel écran en 5 étapes (Fichier › Terrain et joueurs › Analyse automatique › Relecture › Données) qui s’enchaînent seules ; écran « Joueurs » : les photos de chaque personne regroupées sur tout le match, un nom par groupe suffit ; Qui est qui s’affiche dans la page de relecture

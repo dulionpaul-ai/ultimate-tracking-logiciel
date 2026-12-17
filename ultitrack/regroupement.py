@@ -229,6 +229,29 @@ def _ecrire(sid, M, C, photos, cle, tache):
     return {"morceaux": len(M)}
 
 
+PAR_AFFICHE = 100      # photos par image envoyée à l'écran (6400 px : les cartes graphiques refusent souvent > 16000 px)
+_planches = {}
+
+
+def planche(sid, n):
+    """Image n à afficher : photos n*PAR_AFFICHE à (n+1)*PAR_AFFICHE, découpée dans les planches enregistrées."""
+    d = seance.dossier(sid) / "regroupement"
+    a = n * PAR_AFFICHE
+    f = d / f"photos_{a // PAR_PLANCHE}.jpg"
+    cle = (sid, n, f.stat().st_mtime)
+    with _verrou:
+        if cle in _planches:
+            return _planches[cle]
+    im = cv2.imdecode(np.frombuffer(f.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+    x = (a % PAR_PLANCHE) * 64
+    ok, buf = cv2.imencode(".jpg", im[:, x:x + PAR_AFFICHE * 64], [cv2.IMWRITE_JPEG_QUALITY, 85])
+    with _verrou:
+        if len(_planches) > 200:
+            _planches.clear()
+        _planches[cle] = buf.tobytes()
+    return _planches[cle]
+
+
 def pret(sid):
     d = seance.dossier(sid) / "regroupement"
     fm = d / "morceaux.json"
