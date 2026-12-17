@@ -1,4 +1,5 @@
 Nouveautés (la plus récente en haut ; une ligne « version : ce qui change »)
+1.0.0 : nouvel écran en 5 étapes (Fichier › Terrain et joueurs › Analyse automatique › Relecture › Données) qui s’enchaînent seules ; écran « Joueurs » : les photos de chaque personne regroupées sur tout le match, un nom par groupe suffit ; Qui est qui s’affiche dans la page de relecture
 0.9.5 : Qui est qui : tu vois jusqu’où vaut chaque correction : message « Axel : corrigé de 4,9 s à 15,8 s », frise jaune sous l’image (clic = aller à ce moment ; si un joueur est sélectionné, seulement ses corrections), cadres en pointillés là où ta correction a été prolongée.
 0.9.4 : Qui est qui : quand tu calcules tous les suivis, deux jauges : une pour l’ensemble (avec le temps restant) et une pour le point en cours.
 0.9.3 : Qui est qui : quand tu dis « c’est Mathieu », la correction vaut aussi 10 s avant et après (jusqu’au premier croisement douteux), sans bouton. Nouveau choix « Personne (pas un joueur) » dans la liste des noms. À l’ouverture d’un point pas encore nommé, le logiciel devine tout seul les joueurs d’après les points déjà nommés (tu corriges d’un clic).

@@ -142,7 +142,15 @@ def exemples(sid, sauf, tache=None):
 
 def proposer(tache, sid, k):
     """Propositions de noms pour les joueurs pas encore nommés du point k."""
-    tache.progres(0, "Lecture des joueurs nommés des autres points…")
+    from . import regroupement
+    tache.progres(0, "Lecture des joueurs nommés…")
+    R = regroupement.propositions(sid, k)
+    if R is not None:
+        S = suivi.saisies(sid, k)
+        deja = {int(n) for n, v in S["joueurs"].items() if (v.get("name") or "").strip()}
+        R = [p for p in R if p["n"] not in deja]
+        tache.message = f"{len(R)} nom(s) proposé(s) d'après l'écran Joueurs"
+        return {"propositions": R}
     E = exemples(sid, k, tache)
     if not E:
         raise ValueError("Il faut d'abord nommer les joueurs d'au moins un autre point : "

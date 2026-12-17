@@ -106,7 +106,7 @@ h2{font:700 18px "Segoe UI",system-ui,sans-serif;margin:0 0 6px}
 <p class="muted" style="margin:4px 0 0">C'est en fait :</p>
 <div class="corr" id="corr"></div>
 </div>
-<div class="box" id="dqbox"><h2 style="font-size:15px;margin:0 0 4px;display:flex;gap:6px;align-items:center"><span id="dqt">Noms</span> <small class="muted" id="dqi" style="font-weight:400;flex:1"></small><button type="button" id="devine" title="Propose un prénom aux joueurs pas encore nommés, d'après leur apparence (short, jambes, chaussures) dans les points déjà nommés">Deviner les noms</button></h2><div class="dqn" id="dqn"></div><div class="dqn" id="prop" hidden></div></div>
+<div class="box" id="dqbox"><h2 style="font-size:15px;margin:0 0 4px;display:flex;gap:6px;align-items:center"><span id="dqt">Noms</span> <small class="muted" id="dqi" style="font-weight:400;flex:1"></small><button type="button" id="devine" title="Propose un prénom aux joueurs pas encore nommés, d'après les groupes nommés dans l'écran Joueurs (ou leur apparence dans les points déjà nommés)">Deviner les noms</button></h2><div class="dqn" id="dqn"></div><div class="dqn" id="prop" hidden></div></div>
 <div class="box">
 <h2 id="hj">Les joueurs</h2>
 <div class="pl" id="players"></div>
@@ -123,6 +123,7 @@ $('baide').onclick=()=>{const a=$('aide');a.hidden=!a.hidden;$('baide').setAttri
 document.addEventListener('click',e=>{if(!e.target.closest('#aide,#baide'))$('aide').hidden=true});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const Q=new URLSearchParams(location.search),SID=encodeURIComponent(Q.get('seance')||''),PT=+(Q.get('point')||0);
+if(Q.get('dans')){const l=document.querySelector('header a');if(l)l.remove()}   // affiché dans la page de relecture
 let show='all';try{show=localStorage.getItem('qq10show')||'all'}catch(e){}
 let PROPA=[];             // jusqu'où vaut chaque correction (calculé par le suivi)
 let DQ=null,PROP0=null,D=null,k=0,sel=null,selP=0,playing=false,timer=null,pendingName='';
@@ -272,7 +273,7 @@ $('prop').addEventListener('click',async e=>{const b=e.target.closest('[data-pn]
  $('prop').dataset.msg='';dessineProp()});
 // auto : à l'ouverture d'un point sans aucun nom, on devine tout seul et on pose les noms « sûr » et « probable »
 // (un clic sur le cadre suffit à corriger) ; les « à vérifier » restent proposés
-const deviner=async auto=>{const b=$('devine');b.disabled=true;$('prop').hidden=false;$('prop').dataset.msg='⏳ Je compare les joueurs aux points déjà nommés…';dessineProp();
+const deviner=async auto=>{const b=$('devine');b.disabled=true;$('prop').hidden=false;$('prop').dataset.msg='⏳ Je cherche qui est qui…';dessineProp();
  try{await fetch(API+'noms',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
   for(;;){await new Promise(r=>setTimeout(r,600));const L=await(await fetch(`/api/taches?seance=${SID}`)).json();const t=L.find(x=>x.cle.endsWith('/noms_'+PT));
    if(t&&t.etat==='en cours'){$('prop').dataset.msg=`⏳ ${t.message||'Lecture de la vidéo…'} ${Math.round(100*t.avancement)} %`;dessineProp();continue}
@@ -280,7 +281,7 @@ const deviner=async auto=>{const b=$('devine');b.disabled=true;$('prop').hidden=
      if(auto){const ok=PROP.filter(p=>p.confiance!=='à vérifier'&&!names[p.n]&&!findByName(p.nom));
       for(const p of ok){if(p.equipe&&p.equipe!==teamOf(p.n))teamOv[p.n]=p.equipe;await setName(p.n,p.nom)}
       const reste=PROP.filter(p=>!names[p.n]&&!findByName(p.nom)).length;
-      $('prop').dataset.msg=ok.length?`J'ai reconnu ${ok.length} joueur(s) d'après les points déjà nommés : vérifie et corrige d'un clic si besoin.`+(reste?' À vérifier :':''):(reste?'Je ne suis pas sûr, à vérifier :':'')}
+      $('prop').dataset.msg=ok.length?`J'ai reconnu ${ok.length} joueur(s) d'après tes noms : vérifie et corrige d'un clic si besoin.`+(reste?' À vérifier :':''):(reste?'Je ne suis pas sûr, à vérifier :':'')}
      else $('prop').dataset.msg=PROP.length?'Clique pour accepter (vérifie sur la vidéo) :':(t.resultat.message||'Aucune proposition.')}
     else $('prop').dataset.msg=auto?'':t.message;break}}}
  catch(e){$('prop').dataset.msg=auto?'':e.message}

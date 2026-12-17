@@ -88,6 +88,7 @@ def etapes(sid):
         "coupure": s.get("coupure") is not None,
         "calage": all((d / f"calage_{c}.json").exists() for c in ("cam1", "cam2")),
         "detection": all((d / f"detections_{c}.json").exists() for c in ("cam1", "cam2")),
+        "joueurs": (d / "regroupement" / "noms.json").exists(),
         "points": (d / "points.json").exists(),
         "suivi": any(d.glob("point_*/suivi.json")),
         "exports": any(d.glob("point_*/*.mp4")) or any(d.glob("point_*/positions.csv")),

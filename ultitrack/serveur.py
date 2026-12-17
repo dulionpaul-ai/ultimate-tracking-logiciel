@@ -8,7 +8,7 @@ from urllib.parse import urlparse, parse_qs, unquote
 import json, os, sys, subprocess
 import numpy as np
 from collections import OrderedDict
-from . import apparence, recalage, maj, disciq, seance, taches, video, detection, calage, sol, points, suivi, qq, export
+from . import apparence, recalage, maj, disciq, seance, taches, video, detection, calage, sol, points, suivi, qq, export, regroupement
 
 WEB = Path(__file__).parent / "web"
 PORT = 8765
@@ -237,6 +237,14 @@ class Gestion(BaseHTTPRequestHandler):
                     f = seance.fichier(sid, f"calage_{cam}.json")
                     out[cam] = json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
                 return out
+            if action == "disciq-choisir" and meth == "POST":
+                f = choisir_fichier("Choisir l'export DiscIQ Coach (fichier .json)", ("Export DiscIQ", "*.json"))
+                if not f:
+                    return {"annule": True}
+                json.loads(open(f, encoding="utf-8").read())          # lisible ?
+                return seance.modifier(sid, disciq_fichier=str(f))
+            if action == "disciq-auto" and meth == "POST":
+                return disciq.importer(sid, s["disciq_fichier"])
             if action == "disciq":
                 if meth == "POST":
                     f = choisir_fichier("Choisir l'export DiscIQ Coach (fichier .json)", ("Export DiscIQ", "*.json"))
@@ -260,6 +268,22 @@ class Gestion(BaseHTTPRequestHandler):
                     return points.ecrire(sid, self.corps()["points"])
                 P = points.lire(sid)
                 return {"points": P, "disciq": [disciq.du_point(sid, k) for k in range(len(P or []))]}
+            if action == "joueurs":
+                quoi = p[3] if len(p) > 3 else ""
+                if quoi == "preparer" and meth == "POST":
+                    return taches.lancer(f"{sid}/joueurs", "Photos des joueurs", regroupement.preparer, sid).vue()
+                if quoi == "nommer" and meth == "POST":
+                    b = self.corps()
+                    return regroupement.nommer(sid, b["cles"], (b.get("nom") or "").strip())
+                if quoi == "retirer" and meth == "POST":
+                    b = self.corps()
+                    return regroupement.retirer(sid, b["cle"], (b.get("nom") or "").strip())
+                if quoi == "photos":
+                    f = seance.dossier(sid) / "regroupement" / f"photos_{int(q.get('n', 0))}.jpg"
+                    return f.read_bytes(), "image/jpeg"
+                if not regroupement.pret(sid):
+                    return {"pret": False}
+                return {"pret": True, **regroupement.vue(sid)}
             if action == "point":
                 k = int(p[3])
                 quoi = p[4] if len(p) > 4 else ""
@@ -296,7 +320,9 @@ class Gestion(BaseHTTPRequestHandler):
                     f = {"plan": export.export_plan, "presentation": export.export_presentation}[typ]
                     return taches.lancer(f"{sid}/export_{typ}_{k}", "Export", f, sid, k).vue()
                 if quoi == "etat":
-                    return {f: (d / f).exists() for f in ("suivi.json", "plan.mp4", "presentation.mp4", "positions.csv")}
+                    S = suivi.saisies(sid, k)
+                    return {**{f: (d / f).exists() for f in ("suivi.json", "plan.mp4", "presentation.mp4", "positions.csv")},
+                            "nommes": sum(1 for v in S["joueurs"].values() if (v.get("name") or "").strip())}
             if action == "ouvrir" and meth == "POST":
                 b = self.corps()
                 cible = seance.dossier(sid) / b.get("chemin", "")

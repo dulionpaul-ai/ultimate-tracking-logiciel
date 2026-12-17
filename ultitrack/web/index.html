@@ -12,7 +12,36 @@ body{background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,s
 header{background:var(--grass);color:#fff;padding:8px 18px;display:flex;gap:16px;align-items:center}
 header h1{font-size:22px;margin:0;cursor:pointer}
 header .seance{font-size:17px;opacity:.9}
-main{flex:1;display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;padding:14px 18px;min-height:0}
+main{flex:1;display:flex;flex-direction:column;gap:12px;padding:12px 18px;min-height:0}
+main>section{flex:1;min-height:0}
+.fil{display:flex;flex-direction:row;gap:6px;flex-wrap:wrap}
+.fil button{width:auto}
+.fil button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 10px;flex:1 1 0;justify-content:center;position:relative}
+.fil button.on{background:var(--grass);color:#fff;border-color:var(--grass)}
+.fil .num{width:26px;height:26px;flex:none;border-radius:50%;display:grid;place-items:center;border:2px solid currentColor;font-size:14px}
+.fil .fait .num{background:var(--grass);border-color:var(--grass);color:#fff}
+.fil button.on.fait .num{background:#fff;color:var(--grass);border-color:#fff}
+.sous{display:flex;gap:6px;align-items:center;margin:-4px 0 10px;flex-wrap:wrap}
+.sous button{min-height:32px;font-size:14px;font-weight:600;padding:0 10px}
+.sous button.on{outline:2px solid var(--grass);outline-offset:-2px}
+.sous .lien{margin-left:auto;font-weight:400;border:none;background:none;color:var(--mute);text-decoration:underline}
+.grp{display:grid;grid-template-columns:repeat(auto-fill,minmax(540px,1fr));gap:10px;margin:10px 0}
+.gc{border:1px solid var(--rule);border-radius:10px;padding:8px;display:grid;gap:6px}
+.gc.nomme{background:light-dark(#eef7f1,#14301f)}
+.ph{display:flex;gap:3px;overflow:hidden}
+.ph span{width:64px;height:160px;flex:none;border-radius:4px;background-repeat:no-repeat;cursor:pointer;position:relative}
+.ph span.ret{opacity:.25}
+.ph span.ret:after{content:"✕";position:absolute;inset:0;display:grid;place-items:center;color:var(--warn);font-size:40px;font-weight:700}
+.gl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.gl input{flex:1;min-width:140px}
+.eqC{background:#fff;color:#000;border:1px solid #999;border-radius:5px;padding:0 6px;font-size:12px}
+.eqF{background:#222;color:#fff;border-radius:5px;padding:0 6px;font-size:12px}
+.rel{display:grid;grid-template-columns:250px minmax(0,1fr);gap:12px;height:100%;min-height:0}
+.rel .lst{display:flex;flex-direction:column;gap:5px;overflow:auto}
+.rel .lst button{min-height:46px;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:15px}
+.rel .lst button.on{outline:3px solid var(--grass);outline-offset:-3px}
+.rel iframe{width:100%;height:100%;border:1px solid var(--rule);border-radius:8px;background:var(--pane)}
+section.plein{display:flex;flex-direction:column;overflow:hidden}
 main.accueil{display:block;max-width:900px;margin:0 auto;width:100%}
 nav{display:flex;flex-direction:column;gap:6px}
 nav button{display:flex;align-items:center;gap:10px;text-align:left;width:100%;min-height:48px}
@@ -80,7 +109,7 @@ label{display:inline-flex;gap:6px;align-items:center}
 #maj{background:#fff4cc;border-bottom:2px solid #f5c542;padding:10px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 #maj b{font-size:16px}#maj ul{margin:4px 0 0 18px;padding:0;font-size:14px}#maj button{font-size:16px;padding:8px 16px}
 .duo{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
-.reglages{display:flex;flex-direction:column;gap:8px}.reglages label{display:flex;flex-direction:column;gap:2px}.reglages .row label{flex-direction:row;align-items:center;gap:4px}
+.reglages{display:flex;flex-direction:column;gap:8px;text-align:left}.reglages label{display:flex;flex-direction:column;gap:2px;align-items:stretch}.reglages .row label{flex-direction:row;align-items:center;gap:4px}
 .duo2{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:18px;align-items:start}
 .plan2{width:100%;max-height:calc(100vh - 360px);display:block;cursor:crosshair;border-radius:8px}
 .cal2 svg{display:block;margin:0 auto;touch-action:none;user-select:none;border-radius:8px}
@@ -127,15 +156,30 @@ const accueil=async()=>{S=null;CL=null;clearInterval(suivi);$('titre').textConte
 };
 
 // ——— Une séance : les étapes ———
-const ETAPES=[['video','Vidéo','la vidéo et les réglages'],['coupure','Coupure','la ligne entre les deux vues'],['calage','Calage','les lignes du terrain'],['detection','Détection','repérer les personnes'],['points','Points','début et fin de chaque point'],['suivi','Qui est qui','nommer et corriger'],['exports','Exports','vidéos du plan, données']];
+// Le fil : 5 grandes étapes, chacune avec ses sous-étapes (on passe de l'une à l'autre tout seul)
+const ETAPES=[['fichier','Fichier',[['video','Vidéo'],['coupure','Ligne entre les vues']]],
+ ['terrain','Terrain et joueurs',[['calage','Terrain'],['joueurs','Joueurs']]],
+ ['analyse','Analyse automatique',[['analyse','Analyse'],['points','Points'],['detection','Détection']]],
+ ['relecture','Relecture et ajustements',[['suivi','Relecture']]],
+ ['donnees','Données',[['exports','Exports']]]];
+const groupeDe=e=>ETAPES.find(g=>g[2].some(x=>x[0]===e));
+const faitG={fichier:e=>e.video&&e.coupure,terrain:e=>e.calage&&e.joueurs,analyse:e=>e.points&&e.suivi,relecture:()=>false,donnees:e=>e.exports};
 const ouvrir=async(id,et)=>{S=await api('seance/'+encodeURIComponent(id));$('titre').textContent='› '+S.nom;CL=null;calK={cam1:null,cam2:null};calMode='main';for(const c in CM)delete CM[c];
- if(et)etape=et;else{const e=S.etapes;etape=ETAPES.map(x=>x[0]).find(k=>!e[k])||'suivi'}
+ if(et)etape=et;else{const e=S.etapes;etape=!e.video?'video':!e.coupure?'coupure':!e.calage?'calage':!e.joueurs?'joueurs':!(e.points&&e.suivi)?'analyse':'suivi'}
  dessiner()};
 const recharger=async()=>{S=await api('seance/'+encodeURIComponent(S.id));dessiner()};
-const dessiner=()=>{const m=$('main');m.className='';clearInterval(suivi);document.onkeydown=null;
- m.innerHTML=`<nav>${ETAPES.map(([k,t,d])=>`<button data-e="${k}" class="${etape===k?'on':''}"><span class="ok ${S.etapes[k]?'fait':''}">${S.etapes[k]?'✓':''}</span><span>${t}<small>${d}</small></span></button>`).join('')}</nav><section id="sec"></section>`;
- m.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{etape=b.dataset.e;dessiner()});
- ({video:vVideo,coupure:vCoupure,calage:()=>calMode==='lignes'?vCalage():vCalageMain(),detection:vDetection,points:vPoints,suivi:vSuivi,exports:vExports})[etape]()};
+const dessiner=()=>{const m=$('main');m.className='';clearInterval(suivi);document.onkeydown=null;avG=null;
+ const G=groupeDe(etape);
+ m.innerHTML=`<nav class="fil">${ETAPES.map(([k,t,sub],i)=>{const f=faitG[k](S.etapes);return `<button data-g="${k}" class="${G[0]===k?'on':''} ${f?'fait':''}"><span class="num">${f?'✓':i+1}</span>${t}</button>`}).join('')}</nav>
+ <section id="sec" class="${etape==='suivi'?'plein':''}"></section>`;
+ m.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const g=ETAPES.find(x=>x[0]===b.dataset.g);
+  etape=g[0]==='fichier'?(S.etapes.video?'coupure':'video'):g[0]==='terrain'?(S.etapes.calage?'joueurs':'calage'):g[2][0][0];dessiner()});
+ $('sec').addEventListener('click',e=>{const b=e.target.closest('[data-sous]');if(b){etape=b.dataset.sous;dessiner()}});
+ ({video:vVideo,coupure:vCoupure,calage:()=>calMode==='lignes'?vCalage():vCalageMain(),joueurs:vJoueurs,analyse:vAnalyse,detection:vDetection,points:vPoints,suivi:vSuivi,exports:vExports})[etape]()};
+// petites sous-étapes en haut de la page (seulement s'il y en a plusieurs)
+const sous=()=>{const G=groupeDe(etape);if(G[2].length<2)return '';
+ return `<div class="sous">${G[2].map(([k,t])=>`<button data-sous="${k}" class="${k===etape?'on':''}">${t}</button>`).join('<span class="muted">›</span>')}</div>`};
+
 const sid=()=>encodeURIComponent(S.id);
 const aller=e=>{etape=e;recharger()};
 // temps lisible ↔ secondes (« 1:02.5 » ou « 62.5 »)
@@ -144,7 +188,7 @@ const sec=t=>{t=String(t).trim().replace(',','.');const p=t.split(':').map(Numbe
 
 // Suivre une tâche de fond : barre + message ; « fin » seulement quand elle se termine sous nos yeux
 let avG=null;            // jauge d'ensemble (plusieurs calculs à la suite) : reçoit l'avancement du calcul en cours
-const veille=(suffixe,zone,fin)=>{clearInterval(suivi);let vu=false;
+const veille=(suffixe,zone,fin,sur)=>{clearInterval(suivi);let vu=!!sur;   // sur : la tâche vient d'être lancée, sa fin compte même si on ne l'a pas vue tourner
  const tick=async()=>{let L;try{L=await api('taches?seance='+sid())}catch(e){return}
   const t=L.find(x=>x.cle.endsWith('/'+suffixe)),bar=$(zone+'bar'),msg=$(zone+'msg');
   if(!bar||!t){if(!bar)clearInterval(suivi);return}
@@ -157,9 +201,10 @@ const barre=z=>`<div class="barre"><i id="${z}bar"></i></div><p id="${z}msg" cla
 
 // ——— 1. Vidéo + réglages ———
 const vVideo=()=>{const i=S.infos,T=S.terrain;
- $('sec').innerHTML=`<h2>La vidéo montée</h2>
+ $('sec').innerHTML=sous()+`<h2>La vidéo montée</h2>
  <p>Choisis la vidéo que tu as montée : caméra 1 en haut, caméra 2 en bas, synchronisées.</p>
  <div class="row"><button class="primary" id="choisir">${S.video?'Changer de vidéo':'Choisir la vidéo…'}</button><span class="muted">Une fenêtre « Ouvrir » s'affiche (parfois derrière le navigateur).</span></div>
+ <div class="row"><button id="dqf">${S.disciq_fichier?'Changer le fichier DiscIQ':'Ajouter l\'export DiscIQ (facultatif)'}</button><span class="muted">${S.disciq_fichier?'✓ '+esc(S.disciq_fichier.split(/[\\/]/).pop())+' : les points seront pris dedans.':'Sinon, le logiciel trouve les points tout seul.'}</span></div>
  <div class="duo"><div>${S.video?`<p style="margin:0 0 6px"><b>${esc(S.video.split(/[\\/]/).pop())}</b> <span class="muted">${duree(i.duree)} · ${i.largeur}×${i.hauteur} · ${Math.round(i.fps)} images/s</span></p>
  <div class="stage" style="--hors:290px"><img src="/api/seance/${sid()}/image?t=${(i.duree/3).toFixed(1)}&l=1100" alt="Aperçu de la vidéo"></div>`:''}</div>
  <div class="reglages"><h2>Réglages de la séance</h2>
@@ -171,17 +216,18 @@ const vVideo=()=>{const i=S.infos,T=S.terrain;
  <label>en-buts <input id="re" type="number" step="1" value="${T.en_but}" style="width:70px"></label></div>
  <p class="muted" style="margin:0">Officiel en herbe : 100 × 37, en-buts 18. Ton entraînement : 40 × 20, en-buts 6.</p>
  <div class="row"><button id="rok">Enregistrer les réglages</button><span id="rmsg" class="muted"></span></div>
- ${S.video?'<button class="primary" id="suite">Suivant : la coupure</button>':''}</div></div>`;
- $('choisir').onclick=async()=>{$('choisir').disabled=true;$('choisir').textContent='Choix en cours…';try{await api(`seance/${sid()}/choisir-video`,{})}catch(e){alert(e.message)}await recharger()};
+ ${S.video?'<button class="primary" id="suite">Suivant : la ligne entre les vues</button>':''}</div></div>`;
+ $('choisir').onclick=async()=>{$('choisir').disabled=true;$('choisir').textContent='Choix en cours…';let ch=false;try{const r=await api(`seance/${sid()}/choisir-video`,{});ch=!!r.video&&r.video!==S.video}catch(e){alert(e.message)}if(ch)aller('coupure');else recharger()};
+ $('dqf').onclick=async()=>{try{const r=await api(`seance/${sid()}/disciq-choisir`,{});if(!r.annule)recharger()}catch(e){alert('Fichier DiscIQ illisible : '+e.message)}};
  $('rok').onclick=async()=>{try{await api(`seance/${sid()}/reglages`,{nom:$('rnom').value,joueurs_par_equipe:+$('rn').value,terrain:{longueur:+$('rL').value,largeur:+$('rl').value,en_but:+$('re').value}});
   $('titre').textContent='› '+$('rnom').value;$('rmsg').textContent='Enregistré.';S=await api('seance/'+sid())}catch(e){$('rmsg').textContent=e.message}};
  if($('suite'))$('suite').onclick=()=>aller('coupure')};
 
 // ——— 2. Coupure ———
 const vCoupure=async()=>{
- if(!S.video){$('sec').innerHTML='<p>Choisis d\'abord la vidéo.</p>';return}
+ if(!S.video){$('sec').innerHTML=sous()+'<p>Choisis d\'abord la vidéo.</p>';return}
  const i=S.infos;let c=S.coupure;
- $('sec').innerHTML=`<h2>La ligne entre les deux vues</h2>
+ $('sec').innerHTML=sous()+`<h2>La ligne entre les deux vues</h2>
  <p>Fais glisser la ligne jaune exactement sur le raccord entre la caméra du haut et celle du bas. Les flèches ↑ ↓ du clavier l'ajustent finement.</p>
  <div class="stage" id="st" style="--hors:250px"><img id="im" src="/api/seance/${sid()}/image?t=${(i.duree/2).toFixed(1)}&l=1100" alt="Image de la vidéo"><div class="ligne" id="li"><span id="lv"></span></div></div>
  <div class="row"><button class="primary" id="ok">Valider la ligne</button><span id="msg" class="muted"></span></div>`;
@@ -194,7 +240,10 @@ const vCoupure=async()=>{
  st.addEventListener('pointermove',e=>{if(drag)bouge(e)});
  st.addEventListener('pointerup',()=>drag=false);
  document.onkeydown=e=>{if(e.key==='ArrowUp'){c-=1/i.hauteur;place();e.preventDefault()}if(e.key==='ArrowDown'){c+=1/i.hauteur;place();e.preventDefault()}};
- $('ok').onclick=async()=>{await api(`seance/${sid()}/coupure`,{coupure:c});aller('calage')}};
+ $('ok').onclick=async()=>{await api(`seance/${sid()}/coupure`,{coupure:c});
+  // la recherche des joueurs démarre tout de suite : elle tourne pendant que tu fais le terrain
+  const e=(await api('seance/'+sid())).etapes;if(!e.detection)try{await api(`seance/${sid()}/detection`,{})}catch{}
+  aller('calage')}};
 
 // ——— 3. Calage, pas à pas ———
 // Une consigne à la fois : tracer une ligne (ou « pas visible »), puis 2 coins, puis le calcul et la vérification.
@@ -209,7 +258,7 @@ const LIGNES_ORDRE=T=>[
  {axe:'X',val:T.longueur-T.en_but,titre:'le début de la zone de droite',aide:'la ligne de zone de droite'},
  {axe:'X',val:T.longueur,titre:'le fond de la zone de droite',aide:'la ligne de fond, tout au bout à droite'}];
 const vCalage=async()=>{
- if(!S.etapes.coupure){$('sec').innerHTML='<p>Il faut d\'abord la vidéo et la ligne de coupure.</p>';return}
+ if(!S.etapes.coupure){$('sec').innerHTML=sous()+'<p>Il faut d\'abord la vidéo et la ligne de coupure.</p>';return}
  const C=await api(`seance/${sid()}/calage`),R=C.reperes,i=S.infos,cpx=Math.round(S.coupure*i.hauteur),T=S.terrain,LO=LIGNES_ORDRE(T);
  const nomL=l=>(R.lignes.find(x=>x.axe===l.axe&&x.val===l.val)||{}).nom||l.titre;
  if(!CL)CL={cam1:null,cam2:null};
@@ -252,7 +301,7 @@ const vCalage=async()=>{
   consigne=`<small>Vérification</small>Le quadrillage jaune tombe-t-il sur les lignes du terrain ?<em>Calage <span class="${q}">${q||'—'}</span>${rq&&rq.incertitude_m!=null?`, précision estimée ± ${Math.max(.1,rq.incertitude_m).toFixed(1).replace('.',',')} m`:''}${h!=null?`, caméra à ${String(h).replace('.',',')} m de haut`:''}.
    ${q==='incertain'||q==='mauvais'?' Il manque sans doute un coin ou une ligne : clique « Revoir les lignes ».':''}</em>`;
   boutons=`<button class="primary" id="bon">${calCam==='cam1'?'C\'est bon, caméra 2':'C\'est bon, suivant'}</button>${CO.some(c=>fait(c)<0)?'<button id="plus">Ajouter un coin (plus précis)</button>':''}<button id="rev">Revoir les lignes</button>`}
- $('sec').innerHTML=`<h2>Calage — ${calCam==='cam1'?'caméra 1 (vue du haut)':'caméra 2 (vue du bas)'}</h2>
+ $('sec').innerHTML=sous()+`<h2>Calage — ${calCam==='cam1'?'caméra 1 (vue du haut)':'caméra 2 (vue du bas)'}</h2>
  <div class="consigne grande">${consigne}</div>
  <div class="cal1"><div class="stage" id="st"><img id="im" src="${url(1600)}" alt="Vue de la caméra" draggable="false"><svg id="sv" viewBox="0 0 ${i.largeur} ${hv}" preserveAspectRatio="none"></svg></div></div>
  <div class="row">${boutons}${et.t!=='calc'?'<button id="an">Annuler le dernier clic</button><button id="ret">Retour</button>':''}</div>
@@ -280,7 +329,7 @@ const vCalage=async()=>{
  on('rev',()=>{calK[calCam]=0;vCalage()});
  on('nouv',()=>{calMode='main';vCalageMain()});
  on('plus',()=>{calPlus[calCam]=true;nbP0[calCam]=nbP();calK[calCam]=nL;vCalage()});
- on('bon',()=>{if(calCam==='cam1'){calCam='cam2';vCalage()}else aller('detection')});
+ on('bon',()=>{if(calCam==='cam1'){calCam='cam2';vCalage()}else aller('joueurs')});
  on('c1',()=>{calCam='cam1';vCalage()});on('c2',()=>{calCam='cam2';vCalage()});
  on('tm',()=>{calT=Math.max(0,calT-5);vCalage()});on('tp',()=>{calT=Math.min(Math.floor(i.duree),calT+5);vCalage()});
  if($('hc'))$('hc').onchange=()=>{K.modifie=true};
@@ -317,7 +366,7 @@ const vCalage=async()=>{
 // ——— 3 bis. Calage à la main : poser la caméra sur le plan, puis ajuster le quadrillage avec des poignées ———
 let calMode='main';const CM={};
 const vCalageMain=async()=>{
- if(!S.etapes.coupure){$('sec').innerHTML='<p>Il faut d\'abord la vidéo et la ligne de coupure.</p>';return}
+ if(!S.etapes.coupure){$('sec').innerHTML=sous()+'<p>Il faut d\'abord la vidéo et la ligne de coupure.</p>';return}
  const C=await api(`seance/${sid()}/calage`),i=S.infos,T=S.terrain,cam=calCam,res=C[cam];
  if(calT==null)calT=Math.round(i.duree/2);
  if(!CM[cam]){const m=res&&res.main;
@@ -325,7 +374,7 @@ const vCalageMain=async()=>{
   else if(res){const p=res.p;CM[cam]={etape:'grille',base:{camera:[p[0],p[1]],vise:[p[0]+15*Math.cos(p[3]),p[1]+15*Math.sin(p[3])],h:p[2]},ancres:[],epingles:[],p,hist:[]}}
   else CM[cam]={etape:'neuf',base:null,ancres:[],epingles:[],p:null,hist:[]}}
  const M=CM[cam];
- if(M.etape==='neuf'){try{const r=await api(`seance/${sid()}/calage/${cam}/main`,{op:'defaut'});M.base=r.base;M.p=r.p;M.d=r;M.etape='grille'}catch(err){$('sec').innerHTML=`<p class="erreur">${esc(err.message)}</p>`;return}}
+ if(M.etape==='neuf'){try{const r=await api(`seance/${sid()}/calage/${cam}/main`,{op:'defaut'});M.base=r.base;M.p=r.p;M.d=r;M.etape='grille'}catch(err){$('sec').innerHTML=sous()+`<p class="erreur">${esc(err.message)}</p>`;return}}
  const nomCam=cam==='cam1'?'caméra 1 (vue du haut)':'caméra 2 (vue du bas)';
  const urlVue=l=>`/api/seance/${sid()}/vue?cam=${cam}&t=${calT}&l=${l}`;
  const reglages=`<details class="muted"><summary>Réglages</summary><div class="row">
@@ -345,7 +394,7 @@ const vCalageMain=async()=>{
   const consigne=[`<small>${nomCam} · 1/2</small>Clique sur le plan l'endroit où est posée la ${cam==='cam1'?'caméra 1':'caméra 2'}<em>Le terrain est au milieu ; le trépied est en général en dehors, sur le côté. Aide-toi de l'image à droite.</em>`,
    `<small>${nomCam} · 1/2</small>Clique maintenant le point du terrain qui est au centre de l'image de la caméra<em>La flèche montre où elle regarde. Tu pourras recliquer pour corriger.</em>`,
    `<small>${nomCam} · 1/2</small>C'est bien placé ?<em>Clique ailleurs sur le plan pour déplacer la caméra (près d'elle) ou son regard. Indique la hauteur du trépied, puis « Voir le quadrillage ».</em>`][etapePlan];
-  $('sec').innerHTML=`<h2>Calage — ${nomCam}</h2><div class="consigne grande">${consigne}</div>
+  $('sec').innerHTML=sous()+`<h2>Calage — ${nomCam}</h2><div class="consigne grande">${consigne}</div>
   <div class="duo2"><svg id="plan" viewBox="${vb}" class="plan2">
    <rect x="${-mg}" y="${-mg}" width="${L+2*mg}" height="${l+2*mg}" fill="#cfd8d2"/>
    <rect x="0" y="0" width="${L}" height="${l}" fill="#2f8f4e" stroke="#fff" stroke-width=".25"/>
@@ -379,7 +428,7 @@ const vCalageMain=async()=>{
  const Wv=i.largeur,hv=cam==='cam1'?Math.round(S.coupure*i.hauteur):i.hauteur-Math.round(S.coupure*i.hauteur);
  const mx=Wv*.06,my=hv*.22,ep=Wv/450;
  const n=()=>M.ancres.length+M.epingles.length;
- $('sec').innerHTML=`<h2>Calage — ${nomCam}</h2>
+ $('sec').innerHTML=sous()+`<h2>Calage — ${nomCam}</h2>
  <div class="consigne grande" id="cons"></div>
  <div class="cal2"><svg id="sv" viewBox="${-mx} ${-my} ${Wv+2*mx} ${hv+2*my}" style="width:min(100%,calc((100vh - 330px)*${((Wv+2*mx)/(hv+2*my)).toFixed(3)}))">
   <rect x="${-mx}" y="${-my}" width="${Wv+2*mx}" height="${hv+2*my}" fill="#9aa59f"/>
@@ -440,14 +489,99 @@ const vCalageMain=async()=>{
  $('raz2').onclick=()=>{CM[cam]={etape:'neuf',base:null,ancres:[],epingles:[],p:null,hist:[]};vCalageMain()};
  $('bon').onclick=async()=>{$('bon').disabled=true;
   try{await api(`seance/${sid()}/calage/${cam}/main`,{op:'valider',base:M.base,p:M.p,ancres:M.ancres,epingles:M.epingles});S=await api('seance/'+sid());
-   if(cam==='cam1'){calCam='cam2';vCalageMain()}else aller('detection')}
+   if(cam==='cam1'){calCam='cam2';vCalageMain()}else aller('joueurs')}
   catch(err){$('cmsg').textContent=err.message;$('bon').disabled=false}};
 };
 
+// ——— Joueurs : nommer les groupes de photos (comme Google Photos) ———
+// Le logiciel regroupe toutes les apparitions de chaque personne sur le match ; un nom par groupe suffit.
+let JV=null,JTOUS=false;
+const vJoueurs=async()=>{
+ if(!S.etapes.calage){$('sec').innerHTML=sous()+'<p>Il faut d\'abord le terrain (les deux caméras).</p>';return}
+ const attente=(titre,texte)=>{$('sec').innerHTML=sous()+`<h2>${titre}</h2><p>${texte}</p>${barre('j')}`};
+ if(!S.etapes.detection){
+  attente('Recherche des joueurs dans la vidéo…','Le logiciel repère toutes les personnes, 10 fois par seconde, sur les deux caméras. C\'est l\'étape la plus longue : tu peux faire autre chose. La suite s\'affichera toute seule.');
+  const L=await api('taches?seance='+sid());if(!L.find(t=>t.cle.endsWith('/detection')&&t.etat==='en cours'))await api(`seance/${sid()}/detection`,{});
+  veille('detection','j',async t=>{if(t.etat==='fini'){S=await api('seance/'+sid());vJoueurs()}});return}
+ let J=await api(`seance/${sid()}/joueurs`);
+ if(!J.pret){attente('Photos des joueurs…','Le logiciel découpe le match en petits morceaux où chaque joueur est seul, et prend leurs photos. Quelques minutes.');
+  await api(`seance/${sid()}/joueurs/preparer`,{});veille('joueurs','j',t=>{if(t.etat==='fini')vJoueurs()},true);return}
+ JV=J;dessineJ()};
+const dessineJ=(focus)=>{const J=JV,G=J.groupes,aN=G.filter(g=>!g.nom),N=G.filter(g=>g.nom);
+ const vis=JTOUS?aN:aN.filter(g=>g.duree>=3),caches=aN.length-vis.length;
+ const photo=p=>`<span data-p="${p.cle}" class="${p.retire?'ret':''}" title="${p.retire?'Retirée de ce groupe. Clique pour la remettre':'Clique si ce n\'est pas la même personne'}" style="background-image:url(/api/seance/${sid()}/joueurs/photos?n=${Math.floor(p.i/500)}&v=${J.total});background-position:-${(p.i%500)*64}px 0"></span>`;
+ const carte=(g,k)=>`<div class="gc ${g.nom?'nomme':''}" data-k="${k}"><div class="ph">${g.photos.map(photo).join('')}</div>
+  <div class="gl"><span class="eq${g.equipe}">${g.equipe==='C'?'maillot clair':'maillot foncé'}</span><span class="muted">vu ${Math.round(g.duree)} s</span>
+  <input data-n="${k}" list="jnoms" value="${esc(g.nom==='—personne—'?'Personne':g.nom)}" placeholder="Qui est-ce ? (Entrée)" aria-label="Nom du groupe">
+  ${g.idee&&!g.nom?`<button data-oui="${k}" class="primary">C'est ${esc(g.idee)} ?</button>`:''}
+  ${g.nom?'':`<button data-pers="${k}" title="Arbitre, public, remplaçant…">Personne</button>`}</div></div>`;
+ const idx=g=>G.indexOf(g);
+ $('sec').innerHTML=sous()+`<h2>Qui sont les joueurs ?</h2>
+ <p>Chaque ligne de photos = une personne, d'après le logiciel. <b>Tape son nom et Entrée.</b> Le même nom sur deux groupes les réunit. Une photo qui n'est pas la bonne personne : clique dessus pour la retirer. « Personne » pour l'arbitre, le public…</p>
+ <div class="row"><b>${N.length} groupe(s) nommé(s) · ${aN.length} à nommer</b><span class="muted">${J.noms.length} joueur(s) : ${esc(J.noms.join(', '))}</span>
+ <button class="primary" id="jgo" style="margin-left:auto">${aN.length?'Lancer l\'analyse avec ces noms':'Lancer l\'analyse'}</button></div>
+ <datalist id="jnoms">${J.noms.map(n=>`<option value="${esc(n)}">`).join('')}<option value="Personne"></datalist>
+ <div class="grp">${vis.map(g=>carte(g,idx(g))).join('')||'<p class="muted">Tous les groupes sont nommés. Bravo !</p>'}</div>
+ ${caches?`<p><button id="jtous">Voir aussi les ${caches} petits groupes (moins de 3 s)</button></p>`:''}
+ ${N.length?`<h3>Déjà nommés</h3><div class="grp">${N.map(g=>carte(g,idx(g))).join('')}</div>`:''}`;
+ const sec=$('sec'),haut=sec.scrollTop;
+ const nommer=async(k,nom)=>{const g=G[k];if(nom.toLowerCase()==='personne')nom='—personne—';
+  await api(`seance/${sid()}/joueurs/nommer`,{cles:g.cles,nom});S.etapes.joueurs=true;
+  const y=sec.scrollTop;JV=await api(`seance/${sid()}/joueurs`);dessineJ(true);$('sec').scrollTop=y};
+ sec.querySelectorAll('[data-n]').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();nommer(+i.dataset.n,i.value.trim())}});
+ sec.querySelectorAll('[data-n]').forEach(i=>i.onchange=()=>nommer(+i.dataset.n,i.value.trim()));
+ sec.querySelectorAll('[data-oui]').forEach(b=>b.onclick=()=>nommer(+b.dataset.oui,G[+b.dataset.oui].idee));
+ sec.querySelectorAll('[data-pers]').forEach(b=>b.onclick=()=>nommer(+b.dataset.pers,'Personne'));
+ sec.querySelectorAll('[data-p]').forEach(sp=>sp.onclick=async()=>{const k=+sp.closest('[data-k]').dataset.k,g=G[k];
+  if(!g.nom){alert('Donne d\'abord un nom à ce groupe : ensuite, clique sur les photos qui ne sont pas cette personne.');return}
+  const ret=sp.classList.contains('ret');
+  await api(`seance/${sid()}/joueurs/retirer`,{cle:sp.dataset.p,nom:ret?'':g.nom});
+  const y=sec.scrollTop;JV=await api(`seance/${sid()}/joueurs`);dessineJ();$('sec').scrollTop=y});
+ if($('jtous'))$('jtous').onclick=()=>{JTOUS=true;dessineJ()};
+ $('jgo').onclick=()=>aller('analyse');
+ if(focus){const i=sec.querySelector('.gc:not(.nomme) input');if(i)i.focus({preventScroll:true})}};
+
+// ——— Analyse automatique : détection → points → suivi de chaque point, sans clic ———
+const vAnalyse=async()=>{
+ if(!S.etapes.calage){$('sec').innerHTML=sous()+'<p>Il faut d\'abord le terrain (les deux caméras).</p>';return}
+ $('sec').innerHTML=sous()+`<h2>Analyse automatique</h2>
+ <p>Le logiciel enchaîne tout seul : il repère les joueurs, trouve les points${S.disciq_fichier?' (dans ton export DiscIQ)':''}, puis suit chaque joueur point par point. Tu n'as rien à faire. À la fin, tu passes à la relecture.</p>
+ <div id="ens"><p class="muted" style="margin:6px 0 0"><b>Ensemble</b> · <span id="Gtxt">démarrage…</span></p><div class="barre"><i id="Gbar"></i></div></div>
+ <p class="muted" style="margin:10px 0 0"><b id="gmsg2"></b></p>${barre('g')}
+ <p id="amsg2"></p>`;
+ const ici=()=>$('Gtxt')!==null&&etape==='analyse';
+ const ens=(f,txt)=>{$('Gbar').style.width=(100*f)+'%';$('Gtxt').textContent=txt};
+ const attendTache=(suffixe,f0,f1,nom)=>new Promise(ok=>{$('gmsg2').textContent=nom;avG=a=>ens(f0+a*(f1-f0),`${nom} · ${Math.round(100*(f0+a*(f1-f0)))} %`);veille(suffixe,'g',t=>{avG=null;ok(t)},true)});
+ try{
+  // 1. la recherche des joueurs (souvent déjà lancée pendant le terrain)
+  if(!S.etapes.detection){const L=await api('taches?seance='+sid());if(!L.find(t=>t.cle.endsWith('/detection')&&t.etat==='en cours'))await api(`seance/${sid()}/detection`,{});
+   const t=await attendTache('detection',0,0.5,'Recherche des joueurs dans la vidéo');if(!ici())return;if(t.etat!=='fini')throw new Error(t.message);S=await api('seance/'+sid())}
+  // 2. les points
+  if(!S.etapes.points){ens(0.5,'Recherche des points…');$('gmsg2').textContent='Recherche des points';
+   if(S.disciq_fichier){try{const r=await api(`seance/${sid()}/disciq-auto`,{});$('amsg2').textContent=`Points pris dans DiscIQ : ${r.points} point(s)${r.pulls_trouves!==undefined?`, dont ${r.pulls_trouves} calé(s) sur le pull`:''}.`}
+    catch(e){$('amsg2').textContent='DiscIQ : '+e.message+' · le logiciel cherche les points tout seul.'}}
+   S=await api('seance/'+sid());
+   if(!S.etapes.points){await api(`seance/${sid()}/points/proposer`,{});const t=await attendTache('points',0.5,0.55,'Recherche des points');if(!ici())return;
+    if(t.etat!=='fini')throw new Error(t.message);if(!t.resultat||!t.resultat.length)throw new Error('Aucun point trouvé : ajoute-les à la main dans « Points ».');
+    await api(`seance/${sid()}/points`,{points:t.resultat});$('amsg2').textContent=`${t.resultat.length} point(s) trouvé(s).`}
+   S=await api('seance/'+sid())}
+  // 3. le suivi de chaque point qui n'en a pas encore
+  const P=(await api(`seance/${sid()}/points`)).points;
+  const E=await Promise.all(P.map((_,k)=>api(`seance/${sid()}/point/${k}/etat`)));
+  const L=P.map((_,k)=>k).filter(k=>!E[k]['suivi.json']);
+  const W=L.map(k=>Math.max(1,P[k].fin-P[k].debut)),tot=W.reduce((a,b)=>a+b,0)||1,t0=Date.now(),f0=S.etapes.detection?0:0.55;let fait=0;
+  for(let i=0;i<L.length;i++){const k=L[i];$('gmsg2').textContent=`Suivi du point ${k+1}`;
+   avG=a=>{const f=(fait+a*W[i])/tot,ec=(Date.now()-t0)/1000;ens(f0+(1-f0)*f,`suivi : point ${i+1} sur ${L.length} · ${Math.round(100*f)} %`+(f>0.03?` · encore environ ${duree(ec*(1-f)/f)}`:''))};
+   await api(`seance/${sid()}/point/${k}/suivi`,{});
+   const t=await new Promise(ok=>veille('suivi_'+k,'g',ok,true));if(!ici())return;fait+=W[i]}
+  avG=null;ens(1,'terminé ✓');S=await api('seance/'+sid());
+  $('amsg2').innerHTML=`<b class="bon">Analyse terminée.</b> Passage à la relecture…`;setTimeout(()=>{if(ici())aller('suivi')},1200)}
+ catch(e){avG=null;$('amsg2').innerHTML=`<span class="erreur">${esc(e.message)}</span>`}};
+
 // ——— 4. Détection ———
 const vDetection=()=>{
- if(!S.etapes.coupure){$('sec').innerHTML='<p>Il faut d\'abord la vidéo et la ligne de coupure.</p>';return}
- $('sec').innerHTML=`<h2>Détection des joueurs</h2>
+ if(!S.etapes.coupure){$('sec').innerHTML=sous()+'<p>Il faut d\'abord la vidéo et la ligne de coupure.</p>';return}
+ $('sec').innerHTML=sous()+`<h2>Détection des joueurs</h2>
  <p>Le logiciel repère toutes les personnes, 10 fois par seconde, sur les deux vues. C'est l'étape la plus longue : tu peux faire autre chose pendant ce temps.</p>
  <p class="muted" id="mat">Matériel : …</p>
  <div class="row"><button class="primary" id="go">${S.etapes.detection?'Relancer la détection':'Lancer la détection'}</button><button id="essai">Essai sur 30 secondes</button><button id="stop">Arrêter</button></div>
@@ -475,7 +609,7 @@ const vDetection=()=>{
 
 // ——— 5. Points ———
 const vPoints=async()=>{
- if(!S.etapes.calage||!S.etapes.detection){$('sec').innerHTML='<p>Il faut d\'abord le calage des deux caméras et la détection.</p>';return}
+ if(!S.etapes.calage||!S.etapes.detection){$('sec').innerHTML=sous()+'<p>Il faut d\'abord le calage des deux caméras et la détection.</p>';return}
  let R=await api(`seance/${sid()}/points`),P=R.points,D=R.disciq||[];
  const infoD=d=>d?`<span class="dq" title="${d.joueurs.join(', ')}">DiscIQ n°${d.numero} · ${d.attaque?'attaque':'défense'} · ${d.gagnant==='nous'?'gagné':'perdu'}</span>`:'';
  let page=0,PARPAGE=12;const nbCols=L=>Math.max(1,Math.floor((L.clientWidth+18)/(430+18)));
@@ -515,7 +649,7 @@ const vPoints=async()=>{
   const clav=e=>{if(e.key==='Escape')fermer();else if(e.key===' '){e.preventDefault();q('vl').click()}else if(e.key==='ArrowRight'){stop();t+=e.shiftKey?1:0.2;montre()}else if(e.key==='ArrowLeft'){stop();t-=e.shiftKey?1:0.2;montre()}};
   document.addEventListener('keydown',clav);q('vx').onclick=fermer;fen.onclick=e=>{if(e.target===fen)fermer()};
   bornes();montre()};
- $('sec').innerHTML=`<h2>Les points</h2>
+ $('sec').innerHTML=sous()+`<h2>Les points</h2>
  <p>Un point commence au pull (les joueurs quittent leur alignement sur leur ligne d'en-but) et finit avec le point marqué. Le logiciel les cherche tout seul (ou les prend dans DiscIQ). Clique sur une image pour voir la vidéo et placer le début et la fin au bon moment.</p>
  <div class="row"><button id="dq">Importer de DiscIQ Coach</button><button id="prop">Trouver les points automatiquement</button><button id="aj">Ajouter un point</button></div>${barre('p')}
  <div class="ptsc" id="liste"></div>
@@ -530,42 +664,41 @@ const vPoints=async()=>{
   catch(e){$('omsg').className='erreur';$('omsg').textContent=e.message}};
  $('prop').onclick=async()=>{await api(`seance/${sid()}/points/proposer`,{});veille('points','p',t=>{if(t.etat==='fini'){P=t.resultat;dessinePts();$('omsg').textContent='Vérifie puis enregistre.'}})};
  $('aj').onclick=()=>{const d=P&&P.length?P[P.length-1].fin+5:0;(P=P||[]).push({debut:d,fin:Math.min(S.infos.duree,d+60)});dessinePts()};
- $('ok').onclick=async()=>{try{P=await api(`seance/${sid()}/points`,{points:P||[]});aller('suivi')}catch(e){$('omsg').textContent=e.message;$('omsg').className='erreur'}}};
+ $('ok').onclick=async()=>{try{P=await api(`seance/${sid()}/points`,{points:P||[]});aller('analyse')}catch(e){$('omsg').textContent=e.message;$('omsg').className='erreur'}}};
 
-// ——— 6. Qui est qui ———
+// ——— Relecture et ajustements : les points à gauche, « Qui est qui » à droite (dans la même page) ———
+let relK=0,relT=null;
 const vSuivi=async()=>{
- const R=await api(`seance/${sid()}/points`),P=R.points,D=R.disciq||[];
- if(!P||!P.length){$('sec').innerHTML='<p>Il faut d\'abord enregistrer les points.</p>';return}
- const E=await Promise.all(P.map((_,k)=>api(`seance/${sid()}/point/${k}/etat`)));
- const manque=P.map((_,k)=>k).filter(k=>!E[k]['suivi.json']);
- $('sec').innerHTML=`<h2>Qui est qui</h2>
- <p>Le logiciel suit les joueurs de chaque point (quelques secondes par point), puis tu ouvres « Qui est qui » pour donner les noms et corriger. Tes corrections sont gardées si tu recalcules.</p>
- <div class="row"><button id="tous" class="primary">${manque.length?(manque.length===P.length?'Calculer le suivi de tous les points':`Calculer les ${manque.length} suivis manquants`):'Recalculer tous les suivis'}</button></div>
- <div id="jauges" hidden><div id="ens"><p class="muted" style="margin:6px 0 0"><b>Ensemble</b> · <span id="Gtxt"></span></p><div class="barre"><i id="Gbar"></i></div></div>
- <p class="muted" style="margin:6px 0 0"><b id="gmsg2"></b></p>${barre('g')}</div>
- <div class="ptsc" id="lsuivi">${P.map((p,k)=>`<div class="ptc"><div><div class="ptl"><b>Point ${k+1}</b><span class="muted">${hms(p.debut)} → ${hms(p.fin)}</span><span class="muted" id="et${k}">${E[k]['suivi.json']?'✓ suivi fait':'suivi à calculer'}</span>
-  <button data-s="${k}" class="bvoir" title="${E[k]['suivi.json']?'Recalculer le suivi':'Calculer le suivi'}">${E[k]['suivi.json']?'↻':'Calculer'}</button>${E[k]['suivi.json']?`<button class="primary" data-q="${k}">Qui est qui</button>`:''}</div>
-  ${D[k]?`<div class="ptl"><span class="dq" title="${esc(D[k].joueurs.join(', '))}">${esc(D[k].joueurs.join(', '))}</span></div>`:''}</div></div>`).join('')}</div>`;
- {const L=$('lsuivi'),cols=Math.max(1,Math.floor((L.clientWidth+18)/(430+18)));L.style.gridTemplateRows=`repeat(${Math.ceil(P.length/cols)},auto)`}
- const calc=k=>new Promise(async ok=>{$('jauges').hidden=false;$('et'+k).textContent='⏳ en cours…';await api(`seance/${sid()}/point/${k}/suivi`,{});veille('suivi_'+k,'g',t=>{$('et'+k).textContent=t&&t.etat==='erreur'?'⚠ erreur':'✓ suivi fait';ok(t)})});
- $('sec').querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{b.disabled=true;$('tous').disabled=true;$('ens').hidden=true;$('gmsg2').textContent=`Point ${+b.dataset.s+1}`;await calc(+b.dataset.s);recharger()});
- $('sec').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>window.open(`/quiestqui.html?seance=${sid()}&point=${b.dataset.q}`,'_blank'));
- $('tous').onclick=async()=>{$('tous').disabled=true;$('ens').hidden=false;const L=manque.length?manque:P.map((_,k)=>k);
-  // jauge d'ensemble : chaque point pèse selon sa durée
-  const W=L.map(k=>Math.max(1,P[k].fin-P[k].debut)),tot=W.reduce((a,b)=>a+b,0),t0=Date.now();let fait=0;
-  for(let i=0;i<L.length;i++){$('gmsg2').textContent=`Point ${L[i]+1}`;
-   avG=a=>{const f=(fait+a*W[i])/tot,ec=(Date.now()-t0)/1000;$('Gbar').style.width=(100*f)+'%';
-    $('Gtxt').textContent=`point ${i+1} sur ${L.length} · ${Math.round(100*f)} %`+(f>0.03?` · encore environ ${duree(ec*(1-f)/f)}`:'')};
-   avG(0);await calc(L[i]);fait+=W[i]}
-  avG=null;recharger()}};
+ const R=await api(`seance/${sid()}/points`),P=R.points;
+ if(!P||!P.length){$('sec').innerHTML=sous()+'<p>Il faut d\'abord l\'analyse automatique.</p>';return}
+ let E=await Promise.all(P.map((_,k)=>api(`seance/${sid()}/point/${k}/etat`)));
+ const nb=S.joueurs_par_equipe*2;
+ relK=Math.min(relK,P.length-1);
+ const ligne=k=>{const e=E[k];return `<button data-r="${k}" class="${k===relK?'on':''}"><span><b>Point ${k+1}</b> <span class="muted">${hms(P[k].debut)}</span></span>
+  <span class="${!e['suivi.json']?'muted':e.nommes>=nb?'bon':'moyen'}">${!e['suivi.json']?'à calculer':`${e.nommes}/${nb} nommés`}</span></button>`};
+ $('sec').innerHTML=sous()+`<div class="rel"><div class="lst" id="rlst">${P.map((_,k)=>ligne(k)).join('')}
+  <div style="margin-top:auto;padding-top:8px;display:grid;gap:6px"><button id="rcalc" title="Refaire le suivi de ce point (tes noms et corrections sont gardés)">↻ Recalculer ce point</button>${barre('g')}</div></div>
+  <div id="rdroite" style="min-height:0"></div></div>`;
+ const montre=()=>{const k=relK;$('rlst').querySelectorAll('[data-r]').forEach(b=>b.classList.toggle('on',+b.dataset.r===k));
+  $('rdroite').innerHTML=E[k]['suivi.json']?`<iframe id="rqq" src="/quiestqui.html?seance=${sid()}&point=${k}&dans=1" title="Qui est qui, point ${k+1}"></iframe>`
+   :`<p>Le suivi de ce point n'est pas encore calculé.</p><button class="primary" id="rgo">Calculer ce point</button>`;
+  if($('rgo'))$('rgo').onclick=()=>$('rcalc').click()};
+ const maj=async()=>{E=await Promise.all(P.map((_,k)=>api(`seance/${sid()}/point/${k}/etat`)));
+  $('rlst').querySelectorAll('[data-r]').forEach(b=>{const k=+b.dataset.r;b.outerHTML=ligne(k)});
+  $('rlst').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{relK=+b.dataset.r;maj();montre()})};
+ $('rlst').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{relK=+b.dataset.r;maj();montre()});
+ clearInterval(relT);relT=setInterval(()=>{if(etape!=='suivi'||!$('rlst')){clearInterval(relT);return}maj()},4000);   // compteurs « nommés » à jour
+ $('rcalc').onclick=async()=>{const k=relK;$('rcalc').disabled=true;await api(`seance/${sid()}/point/${k}/suivi`,{});
+  veille('suivi_'+k,'g',async()=>{$('rcalc').disabled=false;await maj();montre()},true)};
+ montre()};
 
 // ——— 7. Exports ———
 const vExports=async()=>{
  const P=(await api(`seance/${sid()}/points`)).points;
- if(!P||!P.length){$('sec').innerHTML='<p>Il faut d\'abord les points et le suivi.</p>';return}
+ if(!P||!P.length){$('sec').innerHTML=sous()+'<p>Il faut d\'abord les points et le suivi.</p>';return}
  const E=await Promise.all(P.map((_,k)=>api(`seance/${sid()}/point/${k}/etat`)));
  const ok=v=>v?' ✓':'';
- $('sec').innerHTML=`<h2>Exports</h2>
+ $('sec').innerHTML=sous()+`<h2>Exports</h2>
  <ul class="muted" style="margin:4px 0 10px"><li><b>Vidéo du plan</b> : le terrain vu de dessus, les joueurs et leur trace (vert = trot, rouge = sprint).</li>
  <li><b>Vidéo présentation</b> : les deux caméras en haut, le plan en grand en bas.</li>
  <li><b>Données</b> : un tableau (Excel) avec la position et la vitesse de chaque joueur, 10 fois par seconde.</li></ul>
