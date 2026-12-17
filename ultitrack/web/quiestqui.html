@@ -71,7 +71,7 @@ h2{font:700 18px "Segoe UI",system-ui,sans-serif;margin:0 0 6px}
 <header><h1><a href="/" style="color:#fff;text-decoration:none" title="Retour au logiciel">←</a> Qui est qui – <span id="titre">…</span></h1>
 <span class="help"></span><button type="button" id="baide" aria-expanded="false" title="Mode d'emploi">? Aide</button>
 <div id="aide" hidden><b>Mode d'emploi</b><ul>
-<li>Clic sur un cadre puis un numéro : corriger. Le suivi se recalcule tout seul.</li>
+<li>Clic sur un cadre puis un nom : corriger. Le suivi se recalcule tout seul, 10 s avant et après (jusqu'au premier croisement). « Personne » : ce n'est pas un joueur.</li>
 <li>Double-clic sur un cadre : taper son nom (un nom déjà pris = « c'est lui »).</li>
 <li>Double-clic sur un joueur sans cadre : le cadre apparaît, choisis qui c'est.</li>
 <li>🔍 en haut à droite de l'image : loupe (touche L, molette = zoom).</li>
@@ -231,7 +231,7 @@ const openEd=(x,y)=>{if(playing)toggle();edOn=true;const ed=$('ed'),p=selPlayer(
 const fillList=q=>{q=q.trim().toLowerCase();const p=selPlayer();
  const J=D.joueurs.filter(j=>!q||String(j.n)===q||(names[j.n]||'').toLowerCase().includes(q)).sort((a,b)=>(!!names[b.n]-!!names[a.n])||a.n-b.n);
  const L2=libresDQ().filter(n=>!q||n.toLowerCase().includes(q));
- $('edlist').innerHTML=L2.map(n=>`<button type="button" data-nm="${esc(n)}"><i style="background:#2f6fde;color:#fff">+</i>${esc(n)}</button>`).join('')+(J.length?J.map(j=>{const C=teamOf(j.n)==='C';return `<button type="button" data-m="${j.n}" class="${p===j.n?'on':''}"><i style="background:${C?'#fff':'#3a3f4a'};color:${C?'#000':'#fff'}">${j.n}</i>${esc(names[j.n]||'Joueur '+j.n)}</button>`}).join(''):'')+(q&&!findByName(q)?`<p class="muted">Entrée : ${p>0?'renommer le joueur '+p:'nouveau nom'} en « ${esc(q)} »</p>`:'')};
+ $('edlist').innerHTML=L2.map(n=>`<button type="button" data-nm="${esc(n)}"><i style="background:#2f6fde;color:#fff">+</i>${esc(n)}</button>`).join('')+(J.length?J.map(j=>{const C=teamOf(j.n)==='C';return `<button type="button" data-m="${j.n}" class="${p===j.n?'on':''}"><i style="background:${C?'#fff':'#3a3f4a'};color:${C?'#000':'#fff'}">${j.n}</i>${esc(names[j.n]||'Joueur '+j.n)}</button>`}).join(''):'')+(sel&&sel.kind==='b'&&!q?`<button type="button" data-m="-1"><i style="background:#c0392b;color:#fff">✕</i>Personne (pas un joueur)</button>`:'')+(q&&!findByName(q)?`<p class="muted">Entrée : ${p>0?'renommer le joueur '+p:'nouveau nom'} en « ${esc(q)} »</p>`:'')};
 $('ed').addEventListener('input',e=>fillList(e.target.value));
 $('edlist').addEventListener('mousedown',e=>{const c=e.target.closest('[data-nm]');if(c){e.preventDefault();edOn=false;$('ed').style.display='none';$('edlist').style.display='none';nommer(c.dataset.nm);return}
  const b=e.target.closest('[data-m]');if(!b)return;e.preventDefault();const m=+b.dataset.m;edOn=false;$('ed').style.display='none';$('edlist').style.display='none';if(m!==selPlayer())setCorr(m)});
@@ -254,13 +254,22 @@ $('prop').addEventListener('click',async e=>{const b=e.target.closest('[data-pn]
  const L=b.dataset.pn==='tous'?PROP.filter(p=>!names[p.n]&&!findByName(p.nom)):PROP.filter(p=>String(p.n)===b.dataset.pn);
  for(const p of L){if(p.equipe&&p.equipe!==teamOf(p.n)){teamOv[p.n]=p.equipe}await setName(p.n,p.nom)}
  $('prop').dataset.msg='';dessineProp()});
-$('devine').onclick=async()=>{const b=$('devine');b.disabled=true;$('prop').hidden=false;$('prop').dataset.msg='⏳ Je compare les joueurs aux points déjà nommés…';dessineProp();
+// auto : à l'ouverture d'un point sans aucun nom, on devine tout seul et on pose les noms « sûr » et « probable »
+// (un clic sur le cadre suffit à corriger) ; les « à vérifier » restent proposés
+const deviner=async auto=>{const b=$('devine');b.disabled=true;$('prop').hidden=false;$('prop').dataset.msg='⏳ Je compare les joueurs aux points déjà nommés…';dessineProp();
  try{await fetch(API+'noms',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
   for(;;){await new Promise(r=>setTimeout(r,600));const L=await(await fetch(`/api/taches?seance=${SID}`)).json();const t=L.find(x=>x.cle.endsWith('/noms_'+PT));
    if(t&&t.etat==='en cours'){$('prop').dataset.msg=`⏳ ${t.message||'Lecture de la vidéo…'} ${Math.round(100*t.avancement)} %`;dessineProp();continue}
-   if(t){if(t.etat==='fini'){PROP=t.resultat.propositions||[];$('prop').dataset.msg=PROP.length?'Clique pour accepter (vérifie sur la vidéo) :':(t.resultat.message||'Aucune proposition.')}else $('prop').dataset.msg=t.message;break}}}
- catch(e){$('prop').dataset.msg=e.message}
+   if(t){if(t.etat==='fini'){PROP=t.resultat.propositions||[];
+     if(auto){const ok=PROP.filter(p=>p.confiance!=='à vérifier'&&!names[p.n]&&!findByName(p.nom));
+      for(const p of ok){if(p.equipe&&p.equipe!==teamOf(p.n))teamOv[p.n]=p.equipe;await setName(p.n,p.nom)}
+      const reste=PROP.filter(p=>!names[p.n]&&!findByName(p.nom)).length;
+      $('prop').dataset.msg=ok.length?`J'ai reconnu ${ok.length} joueur(s) d'après les points déjà nommés : vérifie et corrige d'un clic si besoin.`+(reste?' À vérifier :':''):(reste?'Je ne suis pas sûr, à vérifier :':'')}
+     else $('prop').dataset.msg=PROP.length?'Clique pour accepter (vérifie sur la vidéo) :':(t.resultat.message||'Aucune proposition.')}
+    else $('prop').dataset.msg=auto?'':t.message;break}}}
+ catch(e){$('prop').dataset.msg=auto?'':e.message}
  b.disabled=false;dessineProp()};
+$('devine').onclick=()=>deviner(false);
 $('dqn').addEventListener('click',e=>{const b=e.target.closest('[data-dq]');if(!b)return;if(!sel&&!selP){$('selinfo').textContent='Clique d\'abord sur le cadre du joueur, puis sur son prénom.';return}nommer(b.dataset.dq)});
 $('ed').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();closeEd(true)}if(e.key==='Escape'){e.preventDefault();closeEd(false)}});
 $('ed').addEventListener('blur',()=>closeEd(true));
@@ -333,7 +342,7 @@ const charger=async()=>{const r=await fetch(API+'qq'),d=await r.json();
  names={};teamOv={};for(const[n,v]of Object.entries(S.joueurs)){names[n]=majuscules(v.name||'');if(v.team)teamOv[n]=v.team}
  corr=S.corrections;pts={};for(const[key,v]of Object.entries(S.points))pts[key]={...v,key};teams={C:S.equipes.C||teams.C,F:S.equipes.F||teams.F};
  PCk='';k=Math.min(k,N()-1);$('scrub').max=N()-1;all()};
-charger().catch(e=>{$('selinfo').textContent='Données introuvables : '+e.message});
+charger().then(()=>{if(D&&!Object.values(names).some(v=>v))deviner(true)}).catch(e=>{$('selinfo').textContent='Données introuvables : '+e.message});
 // Recalcul du suivi de tout le point : au clic, ou tout seul 1,5 s après la dernière correction
 let enCours=false,encore=false,minuteur=null;
 const recalculer=async()=>{if(enCours){encore=true;return}enCours=true;const b=$('recalc');b.disabled=true;$('rmsg').textContent='⏳ Mise à jour du suivi…';$('rmsg').className='attente';

@@ -93,6 +93,54 @@ def forces(sid, k, cams):
     return out
 
 
+CHAINE = 10.0           # une correction vaut jusqu'à 10 s avant et après (ou jusqu'au premier croisement)
+
+
+def chaine(G, t0, x, y, sens, poscams, T, tmin, tmax, duree=CHAINE):
+    """Suit une personne à partir de (x, y) à l'instant t0, vers le futur (sens = 1) ou le passé (-1),
+    tant qu'il n'y a aucun doute : on s'arrête dès que quelqu'un d'autre passe tout près (croisement)
+    ou si on la perd plus d'une demi-seconde."""
+    p, v, perdu, out = np.array([x, y], float), np.zeros(2), 0, []
+    for s in range(1, int(round(duree / DT)) + 1):
+        t = round(t0 + sens * s * DT, 1)
+        if t < tmin - 1e-6 or t > tmax + 1e-6:
+            break
+        Ob = [np.array([o["x"], o["y"]]) for o in observations(G, t, poscams, T)]
+        pr = p + v * DT * (1 + perdu)
+        d = sorted((float(np.hypot(*(q - pr))), i) for i, q in enumerate(Ob))
+        d1 = d[0][0] if d else 99.0
+        d2 = d[1][0] if len(d) > 1 else 99.0
+        if d1 < 1.2 and d2 < 1.6:
+            break                                           # croisement : on ne sait plus qui est qui
+        if d1 < 1.2:
+            q = Ob[d[0][1]]
+            v = 0.6 * v + 0.4 * (q - p) / (DT * (1 + perdu))
+            p, perdu = q, 0
+            out.append((t, float(q[0]), float(q[1])))
+        else:
+            perdu += 1
+            if perdu > 5:
+                break
+    return out
+
+
+def prolonger(FORCE, G, poscams, T, times):
+    """Chaque correction de l'utilisateur est étendue avant et après : la même personne, suivie sans doute
+    possible, porte le même nom (ou « personne »). Les corrections faites à la main restent prioritaires."""
+    if not times:
+        return FORCE
+    out = {t: list(L) for t, L in FORCE.items()}
+    for t0, L in sorted(FORCE.items()):
+        for c in L:
+            for sens in (1, -1):
+                for t, x, y in chaine(G, t0, c["gx"], c["gy"], sens, poscams, T, times[0], times[-1]):
+                    E = out.setdefault(t, [])
+                    if any(e["joueur"] == c["joueur"] or np.hypot(e["gx"] - x, e["gy"] - y) < 1.2 for e in E):
+                        break                               # une autre correction prend le relais
+                    E.append({"joueur": c["joueur"], "gx": x, "gy": y, "chaine": True})
+    return out
+
+
 def suivre(tache, sid, k):
     s = seance.lire(sid)
     T, N = s["terrain"], int(s["joueurs_par_equipe"])
@@ -106,7 +154,7 @@ def suivre(tache, sid, k):
     times = [t for t in sorted(G) if pt["debut"] - 1e-6 <= t <= pt["fin"] + 1e-6]
     if not times:
         raise ValueError("Pas de détection dans ce point : la détection a-t-elle tourné sur ce passage ?")
-    FORCE = forces(sid, k, cams)
+    FORCE = prolonger(forces(sid, k, cams), G, poscams, T, times)
     ME = equipes.apprendre(sid, G, poscams, T)
 
     def p_clair(o):
@@ -174,7 +222,7 @@ def suivre(tache, sid, k):
                 if np.hypot(o["x"] - c["gx"], o["y"] - c["gy"]) < 1.2:
                     o["pris"] = 1
             if 0 < c["joueur"] <= n:
-                forced[c["joueur"] - 1] = np.array([c["gx"], c["gy"]])
+                forced[c["joueur"] - 1] = (np.array([c["gx"], c["gy"]]), 1 if c.get("chaine") else 2)
         Ob = [o for o in Ob if not o.get("pris")]
         m = {}
         free = [i for i in range(n) if i not in forced]
@@ -207,7 +255,9 @@ def suivre(tache, sid, k):
                     JOURNAL.append((k, i, team[i], None if pc is None else (pc if team[i] == "clair" else 1 - pc)))
         for i in range(n):
             if i in forced:
-                pos[i] = forced[i]; vel[i] = 0; lost[i] = 0; ok = 2
+                new, ok = forced[i]                        # 2 = posé par l'utilisateur (gardé tel quel), 1 = déduit de sa correction
+                vel[i] = 0.6 * vel[i] + 0.4 * (new - pos[i]) / (DT * (1 + lost[i])) if ok == 1 else 0
+                pos[i] = new; lost[i] = 0; jamais[i] = False
             elif i in m:
                 o = m[i]; new = np.array([o["x"], o["y"]])
                 vel[i] = 0.6 * vel[i] + 0.4 * (new - pos[i]) / (DT * (1 + lost[i]))
