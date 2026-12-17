@@ -133,7 +133,7 @@ def preparer(tache, sid):
     d = _dossier(sid)
     cle = _cle_sources(sid)
     fm = d / "morceaux.json"
-    if fm.exists() and json.loads(fm.read_text(encoding="utf-8")).get("cle") == cle and (d / "cartes.npy").exists():
+    if pret(sid):
         tache.message = "Déjà prêt"
         return {"morceaux": len(json.loads(fm.read_text(encoding="utf-8"))["morceaux"])}
     tache.progres(0.01, "Découpage en petits morceaux sûrs…")
@@ -217,7 +217,10 @@ def _ecrire(sid, M, C, photos, cle, tache):
         f.unlink()
     for a in range(0, max(1, len(photos)), PAR_PLANCHE):
         L = photos[a:a + PAR_PLANCHE] or [np.zeros((160, 64, 3), np.uint8)]
-        cv2.imwrite(str(d / f"photos_{a // PAR_PLANCHE}.jpg"), np.hstack(L), [cv2.IMWRITE_JPEG_QUALITY, 85])
+        ok, buf = cv2.imencode(".jpg", np.hstack(L), [cv2.IMWRITE_JPEG_QUALITY, 85])
+        if not ok:
+            raise ValueError("Impossible d'enregistrer les photos des joueurs")
+        (d / f"photos_{a // PAR_PLANCHE}.jpg").write_bytes(buf.tobytes())   # (cv2.imwrite échoue sans rien dire sur certains chemins Windows)
     np.save(d / "cartes.npy", C)
     (d / "morceaux.json").write_text(json.dumps({"cle": cle, "morceaux": M}, separators=(",", ":")), encoding="utf-8")
     with _verrou:
@@ -229,7 +232,7 @@ def _ecrire(sid, M, C, photos, cle, tache):
 def pret(sid):
     d = seance.dossier(sid) / "regroupement"
     fm = d / "morceaux.json"
-    if not fm.exists() or not (d / "cartes.npy").exists():
+    if not fm.exists() or not (d / "cartes.npy").exists() or not (d / "photos_0.jpg").exists():
         return False
     try:
         return json.loads(fm.read_text(encoding="utf-8")).get("cle") == _cle_sources(sid)

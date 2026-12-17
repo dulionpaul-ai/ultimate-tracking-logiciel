@@ -533,7 +533,7 @@ const dessineJ=(focus)=>{const J=JV,G=J.groupes,aN=G.filter(g=>!g.nom),N=G.filte
  sec.querySelectorAll('[data-oui]').forEach(b=>b.onclick=()=>nommer(+b.dataset.oui,G[+b.dataset.oui].idee));
  sec.querySelectorAll('[data-pers]').forEach(b=>b.onclick=()=>nommer(+b.dataset.pers,'Personne'));
  sec.querySelectorAll('[data-p]').forEach(sp=>sp.onclick=async()=>{const k=+sp.closest('[data-k]').dataset.k,g=G[k];
-  if(!g.nom){alert('Donne d\'abord un nom à ce groupe : ensuite, clique sur les photos qui ne sont pas cette personne.');return}
+  if(!g.nom){const i=sp.closest('.gc').querySelector('input');i.focus();i.placeholder='Donne d\'abord son nom, puis clique les photos à retirer';return}
   const ret=sp.classList.contains('ret');
   await api(`seance/${sid()}/joueurs/retirer`,{cle:sp.dataset.p,nom:ret?'':g.nom});
   const y=sec.scrollTop;JV=await api(`seance/${sid()}/joueurs`);dessineJ();$('sec').scrollTop=y});
