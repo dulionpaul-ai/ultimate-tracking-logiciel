@@ -521,16 +521,19 @@ const vSuivi=async()=>{
  const R=await api(`seance/${sid()}/points`),P=R.points,D=R.disciq||[];
  if(!P||!P.length){$('sec').innerHTML='<p>Il faut d\'abord enregistrer les points.</p>';return}
  const E=await Promise.all(P.map((_,k)=>api(`seance/${sid()}/point/${k}/etat`)));
+ const manque=P.map((_,k)=>k).filter(k=>!E[k]['suivi.json']);
  $('sec').innerHTML=`<h2>Qui est qui</h2>
- <p>Pour chaque point : le logiciel suit les joueurs (quelques secondes), puis tu ouvres l'écran « Qui est qui » pour donner les noms et corriger les erreurs. Tes corrections sont gardées si tu recalcules.</p>
- <div class="pts">${P.map((p,k)=>`<div class="pt"><b>Point ${k+1}</b><span class="muted">${hms(p.debut)} → ${hms(p.fin)}</span>${D[k]?`<span class="dq">${D[k].joueurs.join(', ')}</span>`:''}
-  <button data-s="${k}" class="${E[k]['suivi.json']?'':'primary'}">${E[k]['suivi.json']?'Recalculer le suivi':'Calculer le suivi'}</button>
-  ${E[k]['suivi.json']?`<button class="primary" data-q="${k}">Ouvrir Qui est qui</button>`:''}<span style="flex-basis:100%"></span><div style="flex:1">${barre('s'+k)}</div></div>`).join('')}</div>
- <div class="row"><button id="tous">Calculer le suivi de tous les points</button></div>`;
- const calc=k=>new Promise(async ok=>{await api(`seance/${sid()}/point/${k}/suivi`,{});veille('suivi_'+k,'s'+k,ok)});
- $('sec').querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{b.disabled=true;await calc(+b.dataset.s);recharger()});
+ <p>Le logiciel suit les joueurs de chaque point (quelques secondes par point), puis tu ouvres « Qui est qui » pour donner les noms et corriger. Tes corrections sont gardées si tu recalcules.</p>
+ <div class="row"><button id="tous" class="primary">${manque.length?(manque.length===P.length?'Calculer le suivi de tous les points':`Calculer les ${manque.length} suivis manquants`):'Recalculer tous les suivis'}</button><span id="gmsg2" class="muted"></span></div>${barre('g')}
+ <div class="ptsc" id="lsuivi">${P.map((p,k)=>`<div class="ptc"><div><div class="ptl"><b>Point ${k+1}</b><span class="muted">${hms(p.debut)} → ${hms(p.fin)}</span><span class="muted" id="et${k}">${E[k]['suivi.json']?'✓ suivi fait':'suivi à calculer'}</span>
+  <button data-s="${k}" class="bvoir" title="${E[k]['suivi.json']?'Recalculer le suivi':'Calculer le suivi'}">${E[k]['suivi.json']?'↻':'Calculer'}</button>${E[k]['suivi.json']?`<button class="primary" data-q="${k}">Qui est qui</button>`:''}</div>
+  ${D[k]?`<div class="ptl"><span class="dq" title="${esc(D[k].joueurs.join(', '))}">${esc(D[k].joueurs.join(', '))}</span></div>`:''}</div></div>`).join('')}</div>`;
+ {const L=$('lsuivi'),cols=Math.max(1,Math.floor((L.clientWidth+18)/(430+18)));L.style.gridTemplateRows=`repeat(${Math.ceil(P.length/cols)},auto)`}
+ const calc=k=>new Promise(async ok=>{$('et'+k).textContent='⏳ en cours…';await api(`seance/${sid()}/point/${k}/suivi`,{});veille('suivi_'+k,'g',t=>{$('et'+k).textContent=t&&t.etat==='erreur'?'⚠ erreur':'✓ suivi fait';ok(t)})});
+ $('sec').querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{b.disabled=true;$('tous').disabled=true;$('gmsg2').textContent=`Point ${+b.dataset.s+1}`;await calc(+b.dataset.s);recharger()});
  $('sec').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>window.open(`/quiestqui.html?seance=${sid()}&point=${b.dataset.q}`,'_blank'));
- $('tous').onclick=async()=>{$('tous').disabled=true;for(let k=0;k<P.length;k++)await calc(k);recharger()}};
+ $('tous').onclick=async()=>{$('tous').disabled=true;const L=manque.length?manque:P.map((_,k)=>k);
+  for(let i=0;i<L.length;i++){$('gmsg2').textContent=`Point ${L[i]+1} (${i+1} sur ${L.length})`;await calc(L[i])}recharger()}};
 
 // ——— 7. Exports ———
 const vExports=async()=>{
