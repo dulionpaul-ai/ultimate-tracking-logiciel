@@ -196,7 +196,7 @@ class Gestion(BaseHTTPRequestHandler):
                 return {"proposition": video.trouver_coupure(s["video"])}
             if action == "reglages" and meth == "POST":
                 b = self.corps()
-                champs = {k: b[k] for k in ("nom", "joueurs_par_equipe", "terrain", "hauteur_cam") if k in b}
+                champs = {k: b[k] for k in ("nom", "joueurs_par_equipe", "terrain", "hauteur_cam", "mon_equipe") if k in b}
                 if "terrain" in champs:
                     oublier_sol(sid)
                 return seance.modifier(sid, **champs)

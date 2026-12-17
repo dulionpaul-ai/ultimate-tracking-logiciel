@@ -495,7 +495,7 @@ const vCalageMain=async()=>{
 
 // ——— Joueurs : nommer les groupes de photos (comme Google Photos) ———
 // Le logiciel regroupe toutes les apparitions de chaque personne sur le match ; un nom par groupe suffit.
-let JV=null,JTOUS=false;
+let JV=null,JTOUS=false,JADV=false;
 const vJoueurs=async()=>{
  if(!S.etapes.calage){$('sec').innerHTML=sous()+'<p>Il faut d\'abord le terrain (les deux caméras).</p>';return}
  const attente=(titre,texte)=>{$('sec').innerHTML=sous()+`<h2>${titre}</h2><p>${texte}</p>${barre('j')}`};
@@ -507,7 +507,9 @@ const vJoueurs=async()=>{
  if(!J.pret){attente('Photos des joueurs…','Le logiciel découpe le match en petits morceaux où chaque joueur est seul, et prend leurs photos. Quelques minutes.');
   await api(`seance/${sid()}/joueurs/preparer`,{});veille('joueurs','j',t=>{if(t.etat==='fini')vJoueurs()},true);return}
  JV=J;dessineJ()};
-const dessineJ=(focus)=>{const J=JV,G=J.groupes,aN=G.filter(g=>!g.nom),N=G.filter(g=>g.nom);
+const dessineJ=(focus)=>{const J=JV,G=J.groupes,ME=S.mon_equipe,N=G.filter(g=>g.nom);
+ // seulement ton équipe, sauf si tu demandes aussi les adversaires
+ const aTous=G.filter(g=>!g.nom),aN=ME&&!JADV?aTous.filter(g=>g.equipe===ME):aTous,nbAdv=aTous.length-aN.length;
  // les 20 plus gros groupes d'abord (les groupes viennent triés du plus vu au moins vu) ; ceux avec une idée de nom ensuite
  const vis=JTOUS?aN:[...aN.slice(0,20),...aN.slice(20).filter(g=>g.idee)].slice(0,40),caches=aN.length-vis.length;
  const photo=p=>`<span data-p="${p.cle}" class="${p.retire?'ret':''}" title="${p.retire?'Retirée de ce groupe. Clique pour la remettre':'Clique si ce n\'est pas la même personne'}" style="background-image:url('/api/seance/${sid()}/joueurs/photos?n=${Math.floor(p.i/100)}&v=${J.total}');background-position:-${(p.i%100)*64}px 0"></span>`;
@@ -517,9 +519,11 @@ const dessineJ=(focus)=>{const J=JV,G=J.groupes,aN=G.filter(g=>!g.nom),N=G.filte
   ${g.idee&&!g.nom?`<button data-oui="${k}" class="primary">C'est ${esc(g.idee)} ?</button>`:''}
   ${g.nom?'':`<button data-pers="${k}" title="Arbitre, public, remplaçant…">Personne</button>`}</div></div>`;
  const idx=g=>G.indexOf(g);
- $('sec').innerHTML=sous()+`<h2>Qui sont les joueurs ?</h2>
+ const choixEq=`<div class="consigne"><b>Ton équipe joue en :</b> <button data-eq="C" class="${ME==='C'?'primary':''}">maillots clairs</button> <button data-eq="F" class="${ME==='F'?'primary':''}">maillots foncés</button>
+  ${ME?`<span class="muted">Seuls tes joueurs sont à nommer.</span>${nbAdv||JADV?` <button id="jadv">${JADV?'Cacher les adversaires':`Nommer aussi les adversaires (${nbAdv} groupes)`}</button>`:''}`:'<span class="muted">Ainsi tu ne nommes que tes joueurs.</span>'}</div>`;
+ $('sec').innerHTML=sous()+`<h2>Qui sont les joueurs ?</h2>${choixEq}
  <p>Chaque ligne de photos = une personne, d'après le logiciel. <b>Tape son nom et Entrée.</b> Le même nom sur deux groupes les réunit. Une photo qui n'est pas la bonne personne : clique dessus pour la retirer. « Personne » pour l'arbitre, le public…</p>
- <div class="row"><b>${N.length} groupe(s) nommé(s) · ${aN.length} à nommer</b><span class="muted">${J.noms.length} joueur(s) : ${esc(J.noms.join(', '))}</span>
+ <div class="row"><b>${N.length} groupe(s) nommé(s) · ${aN.length} à nommer${ME&&!JADV?' dans ton équipe':''}</b><span class="muted">${J.noms.length} joueur(s) : ${esc(J.noms.join(', '))}</span>
  <button class="primary" id="jgo" style="margin-left:auto">${aN.length?'Lancer l\'analyse avec ces noms':'Lancer l\'analyse'}</button></div>
  <datalist id="jnoms">${J.noms.map(n=>`<option value="${esc(n)}">`).join('')}<option value="Personne"></datalist>
  <div class="grp">${vis.map(g=>carte(g,idx(g))).join('')||'<p class="muted">Tous les groupes sont nommés. Bravo !</p>'}</div>
@@ -539,6 +543,8 @@ const dessineJ=(focus)=>{const J=JV,G=J.groupes,aN=G.filter(g=>!g.nom),N=G.filte
   await api(`seance/${sid()}/joueurs/retirer`,{cle:sp.dataset.p,nom:ret?'':g.nom});
   const y=sec.scrollTop;JV=await api(`seance/${sid()}/joueurs`);dessineJ();$('sec').scrollTop=y});
  if($('jtous'))$('jtous').onclick=()=>{JTOUS=true;dessineJ()};
+ sec.querySelectorAll('[data-eq]').forEach(b=>b.onclick=async()=>{S={...S,...await api(`seance/${sid()}/reglages`,{mon_equipe:b.dataset.eq})};JADV=false;dessineJ()});
+ if($('jadv'))$('jadv').onclick=()=>{JADV=!JADV;dessineJ()};
  $('jgo').onclick=()=>aller('analyse');
  if(focus){const i=sec.querySelector('.gc:not(.nomme) input');if(i)i.focus({preventScroll:true})}};
 
