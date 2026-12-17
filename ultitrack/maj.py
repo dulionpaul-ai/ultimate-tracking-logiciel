@@ -9,6 +9,9 @@ from . import __version__
 DEPOT = "dulionpaul-ai/ultimate-tracking-logiciel"
 BRUT = f"https://raw.githubusercontent.com/{DEPOT}/main/"
 ZIP = f"https://codeload.github.com/{DEPOT}/zip/refs/heads/main"
+API = f"https://api.github.com/repos/{DEPOT}/contents/"   # sans la mémoire de 5 min de raw.githubusercontent
+ATTENTE = 100                                  # GitHub accepte 60 questions par heure : on ne redemande pas avant 100 s
+_dernier = {"t": 0.0, "r": None}
 ICI = Path(__file__).resolve().parent          # …/programme/ultitrack
 PROGRAMME = ICI.parent                         # …/programme
 CODE_REDEMARRER = 42                           # le lanceur relance le logiciel quand il voit ce code
@@ -23,8 +26,8 @@ def num(v):
     return tuple(int(x) for x in re.findall(r"\d+", v))
 
 
-def _lire(url, delai=8):
-    req = urllib.request.Request(url, headers={"User-Agent": "ultimate-tracking", "Cache-Control": "no-cache"})
+def _lire(url, delai=8, entetes=None):
+    req = urllib.request.Request(url, headers={"User-Agent": "ultimate-tracking", "Cache-Control": "no-cache", **(entetes or {})})
     with urllib.request.urlopen(req, timeout=delai) as r:
         return r.read()
 
@@ -39,16 +42,32 @@ def nouveautes(texte, depuis):
     return out
 
 
+def _fichier(chemin):
+    """Un fichier du dépôt public : d'abord par l'API (toujours à jour), sinon par raw (peut dater de 5 min)."""
+    try:
+        return _lire(API + chemin + "?ref=main", entetes={"Accept": "application/vnd.github.raw"})
+    except Exception:
+        return _lire(BRUT + chemin)
+
+
 def etat():
+    if _dernier["r"] and time.time() - _dernier["t"] < ATTENTE:
+        return _dernier["r"]
+    r = _etat()
+    _dernier.update(t=time.time(), r=r)
+    return r
+
+
+def _etat():
     r = {"actuelle": __version__, "dev": dev()}
     try:
-        init = _lire(BRUT + "ultitrack/__init__.py").decode("utf-8")
+        init = _fichier("ultitrack/__init__.py").decode("utf-8")
         derniere = re.search(r'__version__\s*=\s*"([^"]+)"', init).group(1)
         r["derniere"] = derniere
         r["dispo"] = num(derniere) > num(__version__)
         if r["dispo"]:
             try:
-                r["nouveautes"] = nouveautes(_lire(BRUT + "ultitrack/nouveautes.txt").decode("utf-8"), __version__)
+                r["nouveautes"] = nouveautes(_fichier("ultitrack/nouveautes.txt").decode("utf-8"), __version__)
             except Exception:
                 r["nouveautes"] = []
     except Exception as e:

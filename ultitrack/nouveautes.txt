@@ -1,4 +1,5 @@
 Nouveautés (la plus récente en haut ; une ligne « version : ce qui change »)
+0.8.7 : une nouvelle version s’affiche en 2 minutes au plus, sans recharger la page.
 0.8.6 : corrige un bug : les positions d’une ancienne détection pouvaient rester en mémoire (pull jamais trouvé, suivi vide) ; les mises à jour sont vérifiées toutes les 10 minutes.
 0.8.5 : étape Points : points rangés colonne par colonne, boutons alignés ; l’import DiscIQ explique pourquoi le pull n’est pas trouvé.
 0.8.4 : import DiscIQ : le pull est cherché autour de l’heure estimée (le moment où les joueurs quittent les lignes d’en-but) ; refais l’import pour en profiter.
