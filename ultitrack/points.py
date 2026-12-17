@@ -84,18 +84,20 @@ def bords_par_instant(sid, pas=0.5):
     return out
 
 
-def pull_proche(B, t0, fen=10.0, pas=0.5):
+def pull_proche(B, t0, fen=10.0, pas=0.5, penalite=0.01, bornes=None):
     """Le pull le plus probable autour de t0 : l'instant où la part des joueurs près des lignes
     d'en-but chute d'un coup (avant : alignés ; après : tout le monde court). None si rien de net."""
     def moy(a, b):
-        v = [B[t][0] for t in np.arange(a, b + 1e-6, pas).round(2) if t in B and B[t][1] >= 4]
+        v = [B[t][0] for t in (np.arange(a / pas, b / pas + 1e-6).round() * pas).round(2) if t in B and B[t][1] >= 4]
         return np.mean(v) if len(v) >= max(2, int(0.5 * (b - a) / pas)) else None
     meilleur, tm = 0.0, None
-    for t in np.arange(t0 - fen, t0 + fen + 1e-6, pas):
+    a, b = bornes or (t0 - fen, t0 + fen)
+    t0 = round(t0 / pas) * pas                    # les instants sont rangés par pas de 0,5 s
+    for t in (np.arange(round(a / pas), round(b / pas) + 1) * pas).round(2):
         avant, apres = moy(t - 2.5, t), moy(t + 2, t + 5)
         if avant is None or apres is None or avant < 0.55:
             continue
-        saut = avant - apres - 0.01 * abs(t - t0)        # à saut égal, le plus proche de l'estimation
+        saut = avant - apres + 0.5 * max(0.0, avant - 0.85) - penalite * abs(t - t0)   # alignement net, proche de l'estimation
         if saut > meilleur:
             meilleur, tm = saut, float(t)
     return tm if meilleur > 0.2 else None
