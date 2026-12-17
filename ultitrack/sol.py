@@ -33,8 +33,16 @@ def projeter(sid):
 
 
 def charger(sid):
+    """Positions au sol de toutes les détections. Le fichier sol.json sert de raccourci ; il est refait
+    s'il est plus vieux que la détection ou le calage (sinon on garderait les positions d'une ancienne détection)."""
     f = seance.fichier(sid, "sol.json")
-    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else projeter(sid)
+    if f.exists():
+        sources = [seance.fichier(sid, n) for n in ("detections_cam1.json", "detections_cam2.json",
+                                                   "calage_cam1.json", "calage_cam2.json")]
+        recent = max((x.stat().st_mtime for x in sources if x.exists()), default=0)
+        if f.stat().st_mtime >= recent:
+            return json.loads(f.read_text(encoding="utf-8"))
+    return projeter(sid)
 
 
 def position_cameras(sid):

@@ -99,7 +99,7 @@ const api=async(chemin,corps)=>{const r=await fetch('/api/'+chemin,corps===undef
 const attendre=ms=>new Promise(r=>setTimeout(r,ms));
 const verifierMaj=async()=>{let e;try{e=await api('maj')}catch{return}
  $('vers').textContent='version '+e.actuelle+(e.dev?' (travail)':'');
- if(!e.dispo)return;const z=$('maj');z.hidden=false;
+ if(!e.dispo||($('majgo')&&$('majgo').disabled))return;const z=$('maj');z.hidden=false;
  z.innerHTML=`<div><b>Nouvelle version ${esc(e.derniere)} disponible</b>${(e.nouveautes||[]).length?'<ul>'+e.nouveautes.map(l=>`<li>${esc(l)}</li>`).join('')+'</ul>':''}</div><button type="button" class="primary" id="majgo">Mettre à jour</button><span id="majmsg"></span>`;
  $('majgo').onclick=async()=>{$('majgo').disabled=true;const m=$('majmsg');
   try{await api('maj',{});
@@ -109,7 +109,7 @@ const verifierMaj=async()=>{let e;try{e=await api('maj')}catch{return}
    for(let i=0;i<60;i++){try{const v=await api('version');if(v.version===e.derniere){location.reload();return}}catch{}await attendre(1000)}
    m.textContent='Le logiciel ne redémarre pas : ferme sa fenêtre noire et relance-le depuis l\'icône du bureau.'}
   catch(err){m.textContent=err.message;$('majgo').disabled=false}}};
-verifierMaj();
+verifierMaj();setInterval(verifierMaj,10*60*1000);   // une nouvelle version peut sortir pendant que le logiciel est ouvert
 const duree=s=>{s=Math.round(s);const m=Math.floor(s/60);return m?`${m} min ${String(s%60).padStart(2,'0')}`:`${s} s`};
 let S=null,etape='video',suivi=null;
 
